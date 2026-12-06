@@ -15,7 +15,7 @@ DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Doming
 # Teléfonos WhatsApp -> ID de colaborador (formato +573001234567)
 TELEFONOS_EQUIPO = {
     "+573021099825": "ENC-01",
-    "+573000000002": "HOS-01",
+    "+573242828757": "HOS-01",
     "+573000000003": "SAL-01",
     "+573000000004": "SAL-02",
     "+573000000005": "SAL-03",
