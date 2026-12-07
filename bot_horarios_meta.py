@@ -36,7 +36,7 @@ PERSONAL_BASE = [
         "cargo": "Host / Cajero",
         "nombre": "Host / Cajero 1",
         "telefono": "573006777089",
-        "alias": ["caja", "host / cajero 1", "hos-01"],
+        "alias": ["margarita", "maggie", "caja", "host / cajero 1", "hos-01"],
     },
     {
         "id": "SAL-01",
@@ -80,7 +80,7 @@ _CICLO_1_2 = {
     "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
     "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
     "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
-    "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:30)", "T4 (12:30-20:00)", "DESCANSO"],
+    "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "DESCANSO"],
     "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
     "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
 }
@@ -706,11 +706,9 @@ CHAT_HTML = """
       <div class="header-left">
         <div class="avatar">CH</div>
         <div class="title-box">
-          <h1>CHEERS <span class="accent">TURNS</span></h1>
-          <span class="tagline">menos pose, más vino</span>
+          <h1>Turnos - 5 semanas</h1>
         </div>
       </div>
-      <div class="badge-street">5 SEM • 2W CICLO</div>
     </div>
 
     <div class="auth-bar">
@@ -753,7 +751,7 @@ CHAT_HTML = """
 
     function formatWhatsAppText(text) {
       return text
-        .replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         .replace(/\*(.*?)\*/g, "<strong>$1</strong>")
         .replace(/_(.*?)_/g, "<em>$1</em>")
         .replace(/\n/g, "<br>");
@@ -851,7 +849,7 @@ CHAT_HTML = """
       sendMessage(text);
     }
 
-    addBubble("🍷 *Bienvenid@!* Ingresa tu *nombre* (o alias) y *teléfono* para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
+    addBubble("🍷 *Hola!* Ingresa tu *nombre* (o alias) y *teléfono* arriba para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
   </script>
 </body>
 </html>
