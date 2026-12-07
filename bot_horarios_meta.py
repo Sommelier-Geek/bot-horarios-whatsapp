@@ -80,7 +80,7 @@ _CICLO_1_2 = {
     "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
     "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
     "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
-    "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "DESCANSO"],
+    "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:30)", "T4 (12:30-20:00)", "DESCANSO"],
     "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
     "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
 }
@@ -753,7 +753,7 @@ CHAT_HTML = """
 
     function formatWhatsAppText(text) {
       return text
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">")
         .replace(/\*(.*?)\*/g, "<strong>$1</strong>")
         .replace(/_(.*?)_/g, "<em>$1</em>")
         .replace(/\n/g, "<br>");
@@ -851,7 +851,7 @@ CHAT_HTML = """
       sendMessage(text);
     }
 
-    addBubble("🍷 *Hola!* Ingresa tu *nombre* (o alias) y *teléfono* arriba para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
+    addBubble("🍷 *Cheers!* Ingresa tu *nombre* (o alias) y *teléfono* arriba para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
   </script>
 </body>
 </html>
