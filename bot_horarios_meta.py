@@ -851,7 +851,7 @@ CHAT_HTML = """
       sendMessage(text);
     }
 
-    addBubble("🍷 *Cheers!* Ingresa tu *nombre* (o alias) y *teléfono* arriba para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
+    addBubble("🍷 *Bienvenid@!* Ingresa tu *nombre* (o alias) y *teléfono* para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
   </script>
 </body>
 </html>
