@@ -1,4 +1,3 @@
-import base64
 import csv
 import io
 import os
@@ -22,6 +21,7 @@ GRAPH_API_URL = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
 FECHA_INICIO_SEMANA_1 = date(2026, 12, 7)
 ZONA_HORARIA = ZoneInfo("America/Bogota")
 DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+SEMANAS_VALIDAS = ["Semana 1", "Semana 2", "Semana 3", "Semana 4", "Semana 5"]
 
 PERSONAL_BASE = [
     {
@@ -75,34 +75,42 @@ PERSONAL_BASE = [
     },
 ]
 
+_CICLO_1_2 = {
+    "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+    "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+    "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+    "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
+    "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:30)", "T4 (12:30-20:00)", "DESCANSO"],
+    "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+    "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+}
+
+_CICLO_3_4 = {
+    "ENC-01": ["T3 (11:30-19:00)", "T3 (11:30-19:00)", "DESCANSO", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T4 (12:30-20:00)"],
+    "HOS-01": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+    "SAL-01": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+    "SAL-02": ["T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)", "DESCANSO", "T1 (10:30-18:00)"],
+    "SAL-03": ["T4 (12:30-20:00)", "T4 (12:30-20:00)", "T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "DESCANSO"],
+    "BAR-01": ["T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "DESCANSO"],
+    "BAR-02": ["DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+}
+
+_CICLO_5 = {
+    "ENC-01": ["T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)"],
+    "HOS-01": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)"],
+    "SAL-01": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO"],
+    "SAL-02": ["DESCANSO", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)", "T2 (11:00-18:30)"],
+    "SAL-03": ["T3 (11:30-19:00)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"],
+    "BAR-01": ["T2 (11:00-18:30)", "T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T2 (11:00-18:30)"],
+    "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+}
+
 TURNOS_BASE = {
-    "Semana 1": {
-        "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-        "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-        "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-        "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
-        "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:30)", "T4 (12:30-20:00)", "DESCANSO"],
-        "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-        "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-    },
-    "Semana 2": {
-        "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-        "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-        "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-        "SAL-02": ["T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "DESCANSO"],
-        "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"],
-        "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-        "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-    },
-    "Semana 3": {
-        "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-        "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-        "SAL-01": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO"],
-        "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
-        "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"],
-        "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-        "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-    },
+    "Semana 1": _CICLO_1_2,
+    "Semana 2": _CICLO_1_2,
+    "Semana 3": _CICLO_3_4,
+    "Semana 4": _CICLO_3_4,
+    "Semana 5": _CICLO_5,
 }
 
 _CACHE_PERSONAL_TIEMPO = 0.0
@@ -196,13 +204,16 @@ def cargar_turnos() -> dict:
         resp = requests.get(SHEET_CSV_URL, timeout=10)
         resp.raise_for_status()
         reader = csv.DictReader(io.StringIO(resp.text))
-        nuevo = {"Semana 1": {}, "Semana 2": {}, "Semana 3": {}}
+        nuevo = {s: {} for s in SEMANAS_VALIDAS}
         for fila in reader:
             semana = (fila.get("Semana") or "").strip().title()
             emp_id = (fila.get("ID") or "").strip().upper()
             if semana in nuevo and emp_id:
                 nuevo[semana][emp_id] = [(fila.get(d) or "DESCANSO").strip() for d in DIAS]
         if any(nuevo[s] for s in nuevo):
+            for s in SEMANAS_VALIDAS:
+                if not nuevo[s]:
+                    nuevo[s] = TURNOS_BASE[s]
             _CACHE_TURNOS = nuevo
             _CACHE_TURNOS_TIEMPO = ahora
             return _CACHE_TURNOS
@@ -265,10 +276,18 @@ def autenticar_usuario(nombre_o_alias: str = "", telefono: str = "", mensaje: st
 
 
 def obtener_semana_activa(hoy: date) -> str:
-    dias_transcurridos = (hoy - FECHA_INICIO_SEMANA_1).days
-    semanas_transcurridas = max(0, dias_transcurridos // 7)
-    indice_ciclo = (semanas_transcurridas % 3) + 1
-    return f"Semana {indice_ciclo}"
+    """Calcula la semana activa (1 a 5) con cambio de ciclo cada 2 semanas."""
+    dias_transcurridos = max(0, (hoy - FECHA_INICIO_SEMANA_1).days)
+    semana_absoluta = dias_transcurridos // 7
+    return SEMANAS_VALIDAS[semana_absoluta % len(SEMANAS_VALIDAS)]
+
+
+def obtener_ciclo_de_semana(semana: str) -> str:
+    if semana in ("Semana 1", "Semana 2"):
+        return "Ciclo 1 (Semanas 1-2)"
+    if semana in ("Semana 3", "Semana 4"):
+        return "Ciclo 2 (Semanas 3-4)"
+    return "Ciclo 3 (Semana 5)"
 
 
 def obtener_turno_persona(turnos_map: dict, semana: str, emp_id: str, dia_idx: int) -> str:
@@ -278,8 +297,9 @@ def obtener_turno_persona(turnos_map: dict, semana: str, emp_id: str, dia_idx: i
 
 def formato_personal_semana(semana: str, persona: dict, turnos_map: dict) -> str:
     fila_turnos = turnos_map.get(semana, {}).get(persona["id"]) or TURNOS_BASE.get(semana, {}).get(persona["id"]) or ["DESCANSO"] * 7
+    ciclo_txt = obtener_ciclo_de_semana(semana)
     lineas = [
-        f"👋 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}*:",
+        f"👋 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}* — _{ciclo_txt}_:",
         ""
     ]
     for i, dia in enumerate(DIAS):
@@ -322,13 +342,13 @@ def procesar_mensaje(texto: str, telefono: str = "", nombre_o_alias: str = "") -
         return (
             "🔒 *Identificación requerida*\n\n"
             "Solo respondo con la información de tu propio cargo. "
-            "Ingresa tu *nombre* (o alias, ej. *Margarita* / *Maximiliano*) y tu *número de teléfono*."
+            "Ingresa tu *nombre* (o alias) y tu *número de teléfono*."
         )
 
     semana = obtener_semana_activa(hoy)
-    for s in ["semana 1", "semana 2", "semana 3"]:
-        if s in msg:
-            semana = s.title()
+    for s in SEMANAS_VALIDAS:
+        if s.lower() in msg:
+            semana = s
             break
 
     if "hoy" in msg:
@@ -391,7 +411,7 @@ CHAT_HTML = """
         <div class="avatar">TB</div>
         <div class="title-box">
           <h1>Control de Turnos</h1>
-          <span>consulta personalizada por identidad</span>
+          <span>ciclos de 5 semanas • acceso por identidad</span>
         </div>
       </div>
     </div>
@@ -411,6 +431,8 @@ CHAT_HTML = """
       <button class="chip" onclick="sendQuick('Semana 1')">Semana 1</button>
       <button class="chip" onclick="sendQuick('Semana 2')">Semana 2</button>
       <button class="chip" onclick="sendQuick('Semana 3')">Semana 3</button>
+      <button class="chip" onclick="sendQuick('Semana 4')">Semana 4</button>
+      <button class="chip" onclick="sendQuick('Semana 5')">Semana 5</button>
     </div>
 
     <form class="input-bar" onsubmit="handleSend(event)">
@@ -434,7 +456,7 @@ CHAT_HTML = """
 
     function formatWhatsAppText(text) {
       return text
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">")
         .replace(/\\*(.*?)\\*/g, "<strong>$1</strong>")
         .replace(/_(.*?)_/g, "<em>$1</em>")
         .replace(/\\n/g, "<br>");
