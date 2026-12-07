@@ -36,7 +36,7 @@ PERSONAL_BASE = [
         "cargo": "Host / Cajero",
         "nombre": "Host / Cajero 1",
         "telefono": "573006777089",
-        "alias": ["margarita", "maggie", "caja", "host / cajero 1", "hos-01"],
+        "alias": ["caja", "host / cajero 1", "hos-01"],
     },
     {
         "id": "SAL-01",
@@ -366,6 +366,28 @@ def procesar_mensaje(texto: str, telefono: str = "", nombre_o_alias: str = "") -
     return formato_personal_semana(semana, persona, turnos_map)
 
 
+def enviar_mensaje_whatsapp(to_phone: str, texto: str) -> None:
+    if not WHATSAPP_TOKEN or not PHONE_NUMBER_ID:
+        return
+    limpio = normalizar_telefono(to_phone)
+    if not limpio:
+        return
+    try:
+        headers = {
+            "Authorization": f"Bearer {WHATSAPP_TOKEN}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": limpio,
+            "type": "text",
+            "text": {"body": texto},
+        }
+        requests.post(GRAPH_API_URL, headers=headers, json=payload, timeout=10)
+    except Exception as exc:
+        print(f"Error enviando mensaje WhatsApp: {exc}")
+
+
 CHAT_HTML = """
 <!DOCTYPE html>
 <html lang="es">
@@ -426,7 +448,6 @@ CHAT_HTML = """
       overflow: hidden;
     }
 
-    /* Franja superior inspirada en ladrillo urbano y mosaico trencadís */
     .mosaic-stripe {
       height: 5px;
       width: 100%;
@@ -733,9 +754,9 @@ CHAT_HTML = """
     function formatWhatsAppText(text) {
       return text
         .replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">")
-        .replace(/\\*(.*?)\\*/g, "<strong>$1</strong>")
+        .replace(/\*(.*?)\*/g, "<strong>$1</strong>")
         .replace(/_(.*?)_/g, "<em>$1</em>")
-        .replace(/\\n/g, "<br>");
+        .replace(/\n/g, "<br>");
     }
 
     function horaActual() {
@@ -842,6 +863,31 @@ def home_chat():
     return render_template_string(CHAT_HTML)
 
 
+@app.route("/webhook", methods=["GET", "POST"])
+def whatsapp_webhook():
+    if request.method == "GET":
+        mode = request.args.get("hub.mode")
+        token = request.args.get("hub.verify_token")
+        challenge = request.args.get("hub.challenge")
+        if mode == "subscribe" and token == VERIFY_TOKEN:
+            return challenge or "", 200
+        return "Forbidden", 403
+
+    data = request.get_json(silent=True) or {}
+    for entry in data.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            contacts = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
+            for msg in value.get("messages", []):
+                if msg.get("type") == "text":
+                    remitente = msg.get("from", "")
+                    texto = (msg.get("text") or {}).get("body", "")
+                    nombre_perfil = contacts.get(remitente, "")
+                    respuesta = procesar_mensaje(texto, telefono=remitente, nombre_o_alias=nombre_perfil)
+                    enviar_mensaje_whatsapp(remitente, respuesta)
+    return jsonify({"status": "ok"}), 200
+
+
 @app.route("/api/chat", methods=["POST"])
 def api_chat():
     data = request.get_json(silent=True) or {}
@@ -915,38 +961,7 @@ def api_checkin():
             })
         return jsonify({"reply": f"⚠️ Google Sheets devolvió un error: {res_json.get('error', 'desconocido')}"})
     except Exception as exc:
-        return jsonify({"reply": f"⚠️ No se pudo conectar con Google Apps Script: {exc}"})
-
-
-@app.route("/webhook", methods=["GET"])
-def verificar_webhook():
-    mode = request.args.get("hub.mode")
-    token = request.args.get("hub.verify_token")
-    challenge = request.args.get("hub.challenge")
-    if mode == "subscribe" and token == VERIFY_TOKEN:
-        return challenge, 200
-    return "Token de verificación inválido", 403
-
-
-@app.route("/webhook", methods=["POST"])
-def recibir_webhook():
-    data = request.get_json(silent=True) or {}
-    for entry in data.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
-            for msg in value.get("messages", []):
-                if msg.get("type") == "text":
-                    remitente = msg.get("from", "")
-                    cuerpo = msg.get("text", {}).get("body", "")
-                    if remitente and cuerpo and WHATSAPP_TOKEN and PHONE_NUMBER_ID:
-                        respuesta = procesar_mensaje(cuerpo, telefono=remitente)
-                        requests.post(
-                            GRAPH_API_URL,
-                            headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}", "Content-Type": "application/json"},
-                            json={"messaging_product": "whatsapp", "to": remitente.lstrip("+"), "type": "text", "text": {"body": respuesta}},
-                            timeout=15,
-                        )
-    return jsonify({"status": "EVENT_RECEIVED"}), 200
+        return jsonify({"reply": f"⚠️ Error conectando con Google Sheets: {exc}"})
 
 
 if __name__ == "__main__":
