@@ -706,9 +706,11 @@ CHAT_HTML = """
       <div class="header-left">
         <div class="avatar">CH</div>
         <div class="title-box">
-          <h1>Turnos - 5 semanas</h1>
+          <h1>CHEERS <span class="accent">TURNS</span></h1>
+          <span class="tagline">menos pose, más vino</span>
         </div>
       </div>
+      <div class="badge-street">5 SEM • 2W CICLO</div>
     </div>
 
     <div class="auth-bar">
