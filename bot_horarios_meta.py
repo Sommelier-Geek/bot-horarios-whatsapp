@@ -276,7 +276,6 @@ def autenticar_usuario(nombre_o_alias: str = "", telefono: str = "", mensaje: st
 
 
 def obtener_semana_activa(hoy: date) -> str:
-    """Calcula la semana activa (1 a 5) con cambio de ciclo cada 2 semanas."""
     dias_transcurridos = max(0, (hoy - FECHA_INICIO_SEMANA_1).days)
     semana_absoluta = dias_transcurridos // 7
     return SEMANAS_VALIDAS[semana_absoluta % len(SEMANAS_VALIDAS)]
@@ -299,7 +298,7 @@ def formato_personal_semana(semana: str, persona: dict, turnos_map: dict) -> str
     fila_turnos = turnos_map.get(semana, {}).get(persona["id"]) or TURNOS_BASE.get(semana, {}).get(persona["id"]) or ["DESCANSO"] * 7
     ciclo_txt = obtener_ciclo_de_semana(semana)
     lineas = [
-        f"👋 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}* — _{ciclo_txt}_:",
+        f"🍷 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}* — _{ciclo_txt}_:",
         ""
     ]
     for i, dia in enumerate(DIAS):
@@ -373,52 +372,329 @@ CHAT_HTML = """
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Turnos Bot • Acceso por Identidad</title>
+  <title>CHEERS • Turnos & Crew</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    body { background: #111b21; display: flex; justify-content: center; height: 100dvh; }
-    .app { width: 100%; max-width: 480px; height: 100dvh; display: flex; flex-direction: column; background: #efeae2; position: relative; box-shadow: 0 0 25px rgba(0,0,0,0.45); }
-    .header { background: #075e54; color: #fff; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .header-left { display: flex; align-items: center; gap: 10px; }
-    .avatar { width: 38px; height: 38px; border-radius: 50%; background: #25d366; color: #075e54; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-    .title-box h1 { font-size: 15px; font-weight: 600; }
-    .title-box span { font-size: 11px; color: #cde7e3; display: block; }
-    .auth-bar { background: #054d44; padding: 8px 12px; display: flex; gap: 8px; }
-    .auth-bar input { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.12); color: #fff; font-size: 12.5px; outline: none; }
-    .auth-bar input::placeholder { color: rgba(255,255,255,0.7); }
-    .messages { flex: 1; padding: 14px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background-image: radial-gradient(#d6cfc2 1px, transparent 1px); background-size: 18px 18px; }
-    .msg { max-width: 84%; padding: 8px 11px 6px; border-radius: 10px; font-size: 14px; line-height: 1.4; word-wrap: break-word; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.12); }
-    .msg.bot { align-self: flex-start; background: #ffffff; color: #111b21; border-top-left-radius: 2px; }
-    .msg.user { align-self: flex-end; background: #d9fdd3; color: #111b21; border-top-right-radius: 2px; }
-    .msg img.preview { max-width: 100%; border-radius: 8px; margin-bottom: 5px; display: block; }
-    .meta { font-size: 10px; color: #667781; text-align: right; margin-top: 4px; }
-    .user .meta::after { content: " ✓✓"; color: #53bdeb; font-weight: bold; }
-    .quick-bar { display: flex; gap: 6px; padding: 7px 10px; overflow-x: auto; background: #f0f2f5; border-top: 1px solid #ddd; scrollbar-width: none; }
+    :root {
+      --brick-dark: #2a1210;
+      --brick-mid: #4a1c17;
+      --brick-light: #6b261e;
+      --matte-black: #121214;
+      --matte-card: #1b1b1f;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --cobalt: #38bdf8;
+      --cream: #f8f3eb;
+      --muted: #b8b0a4;
+      --bubble-user: #24362c;
+      --bubble-user-border: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif; }
+
+    body {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(245, 158, 11, 0.14), transparent 36%),
+        radial-gradient(circle at 85% 82%, rgba(16, 185, 129, 0.12), transparent 40%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255,255,255,0.015) 0px,
+          rgba(255,255,255,0.015) 2px,
+          transparent 2px,
+          transparent 28px
+        ),
+        #0c0c0e;
+      display: flex;
+      justify-content: center;
+      height: 100dvh;
+      color: var(--cream);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--matte-black);
+      position: relative;
+      border-left: 1px solid rgba(245, 158, 11, 0.22);
+      border-right: 1px solid rgba(245, 158, 11, 0.22);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+
+    /* Franja superior inspirada en ladrillo urbano y mosaico trencadís */
+    .mosaic-stripe {
+      height: 5px;
+      width: 100%;
+      background: linear-gradient(90deg, var(--amber) 0%, var(--amber) 34%, var(--emerald) 34%, var(--emerald) 68%, var(--cobalt) 68%, var(--cobalt) 100%);
+    }
+
+    .header {
+      background:
+        linear-gradient(135deg, rgba(18, 18, 20, 0.92) 0%, rgba(58, 20, 17, 0.92) 100%),
+        repeating-linear-gradient(
+          90deg,
+          var(--brick-mid) 0px,
+          var(--brick-mid) 44px,
+          rgba(0,0,0,0.35) 44px,
+          rgba(0,0,0,0.35) 47px
+        );
+      color: var(--cream);
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(245, 158, 11, 0.28);
+    }
+
+    .header-left { display: flex; align-items: center; gap: 11px; }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, var(--amber), #d97706);
+      color: #121214;
+      font-family: "Bebas Neue", sans-serif;
+      font-size: 23px;
+      letter-spacing: 0.8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(245, 158, 11, 0.35);
+      transform: rotate(-2deg);
+      flex-shrink: 0;
+    }
+
+    .title-box h1 {
+      font-family: "Bebas Neue", sans-serif;
+      font-size: 24px;
+      letter-spacing: 1.4px;
+      line-height: 1;
+      color: #fff;
+      text-shadow: 1px 2px 0 rgba(0, 0, 0, 0.65);
+    }
+
+    .title-box h1 span.accent { color: var(--amber); }
+
+    .title-box .tagline {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #fcd34d;
+      margin-top: 2px;
+      display: block;
+    }
+
+    .badge-street {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      white-space: nowrap;
+    }
+
+    .auth-bar {
+      background: #17171b;
+      padding: 8px 12px;
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .auth-bar input {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      background: #222228;
+      color: var(--cream);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .auth-bar input:focus { border-color: var(--amber); }
+    .auth-bar input::placeholder { color: #8e887e; }
+
+    .messages {
+      flex: 1;
+      padding: 14px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background-color: #131316;
+      background-image:
+        linear-gradient(to right, rgba(107, 38, 30, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(107, 38, 30, 0.12) 1px, transparent 1px);
+      background-size: 28px 14px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 9px 12px 7px;
+      border-radius: 12px;
+      font-size: 13.8px;
+      line-height: 1.42;
+      word-wrap: break-word;
+      position: relative;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--matte-card);
+      color: var(--cream);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-top-left-radius: 3px;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--bubble-user);
+      color: #ecfdf5;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-top-right-radius: 3px;
+    }
+
+    .msg img.preview {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      display: block;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .meta {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: right;
+      margin-top: 4px;
+    }
+
+    .user .meta::after {
+      content: " ✓✓";
+      color: var(--cobalt);
+      font-weight: 700;
+    }
+
+    .quick-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      background: #17171b;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      scrollbar-width: none;
+    }
+
     .quick-bar::-webkit-scrollbar { display: none; }
-    .chip { background: #fff; border: 1px solid #d1d7db; color: #075e54; border-radius: 16px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-    .chip.checkin { background: #e7fce3; border-color: #25d366; font-weight: 600; }
-    .input-bar { background: #f0f2f5; padding: 8px 10px; display: flex; gap: 7px; align-items: center; }
-    .input-bar input[type="text"] { flex: 1; border: none; border-radius: 22px; padding: 11px 15px; font-size: 14.5px; outline: none; background: #fff; }
-    .cam-btn, .send-btn { width: 42px; height: 42px; border-radius: 50%; border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .cam-btn { background: #ffffff; color: #54656f; border: 1px solid #d1d7db; }
-    .send-btn { background: #00a884; color: #fff; }
+
+    .chip {
+      background: #232329;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--cream);
+      border-radius: 16px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .chip.checkin {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(245, 158, 11, 0.18));
+      border-color: var(--emerald);
+      color: #a7f3d0;
+    }
+
+    .input-bar {
+      background: #141418;
+      padding: 8px 10px 10px;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      border-top: 1px solid rgba(245, 158, 11, 0.18);
+    }
+
+    .input-bar input[type="text"] {
+      flex: 1;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      padding: 10px 15px;
+      font-size: 14px;
+      outline: none;
+      background: #222228;
+      color: var(--cream);
+    }
+
+    .input-bar input[type="text"]:focus { border-color: var(--amber); }
+    .input-bar input[type="text"]::placeholder { color: #8e887e; }
+
+    .cam-btn, .send-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      font-size: 17px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+    }
+
+    .cam-btn:active, .send-btn:active { transform: scale(0.95); }
+
+    .cam-btn {
+      background: #232329;
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .send-btn {
+      background: linear-gradient(135deg, var(--amber), #ea580c);
+      color: #121214;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
   <div class="app">
+    <div class="mosaic-stripe"></div>
     <div class="header">
       <div class="header-left">
-        <div class="avatar">TB</div>
+        <div class="avatar">CH</div>
         <div class="title-box">
-          <h1>Control de Turnos</h1>
-          <span>ciclos de 5 semanas • acceso por identidad</span>
+          <h1>CHEERS <span class="accent">TURNS</span></h1>
+          <span class="tagline">menos pose, más vino</span>
         </div>
       </div>
+      <div class="badge-street">5 SEM • 2W CICLO</div>
     </div>
 
     <div class="auth-bar">
-      <input id="nameInput" type="text" placeholder="Tu nombre o alias (ej. Margarita)" />
-      <input id="phoneInput" type="tel" placeholder="Tu teléfono (ej. 57300...)" />
+      <input id="nameInput" type="text" placeholder="Nombre o alias (ej. Margarita)" />
+      <input id="phoneInput" type="tel" placeholder="Teléfono (ej. 57300...)" />
     </div>
 
     <div id="messages" class="messages"></div>
@@ -554,7 +830,7 @@ CHAT_HTML = """
       sendMessage(text);
     }
 
-    addBubble("👋 Ingresa tu *nombre* (o alias) y *teléfono* arriba para consultar tu turno o marcar *📷 Registrar ingreso*.", "bot");
+    addBubble("🍷 *Cheers!* Ingresa tu *nombre* (o alias) y *teléfono* arriba para ver tu turno o marcar *📷 Registrar ingreso*.", "bot");
   </script>
 </body>
 </html>
