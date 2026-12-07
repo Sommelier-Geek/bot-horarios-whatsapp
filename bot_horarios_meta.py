@@ -2,6 +2,7 @@ import base64
 import csv
 import io
 import os
+import re
 import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -14,6 +15,7 @@ WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
 PHONE_NUMBER_ID = os.environ.get("PHONE_NUMBER_ID", "")
 VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN", "cheers_horarios_2026")
 SHEET_CSV_URL = os.environ.get("SHEET_CSV_URL", "").strip()
+CARGOS_CSV_URL = os.environ.get("CARGOS_CSV_URL", "").strip()
 APPS_SCRIPT_URL = os.environ.get("APPS_SCRIPT_URL", "").strip()
 GRAPH_API_URL = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
 
@@ -21,111 +23,328 @@ FECHA_INICIO_SEMANA_1 = date(2026, 12, 7)
 ZONA_HORARIA = ZoneInfo("America/Bogota")
 DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 
-ALIAS_POR_ID = {
-    "ENC-01": ["maximiliano", "maxi", "encargado"],
-    "HOS-01": ["host", "cajero", "caja"],
-    "SAL-01": ["mesero 1", "sal-01"],
-    "SAL-02": ["mesero 2", "sal-02"],
-    "SAL-03": ["mesero 3", "sal-03"],
-    "BAR-01": ["bartender 1", "bar-01"],
-    "BAR-02": ["bartender 2", "bar-02"],
-}
+PERSONAL_BASE = [
+    {
+        "id": "ENC-01",
+        "cargo": "Encargado de Punto",
+        "nombre": "Maximiliano D'Amico",
+        "telefono": "+573021099825",
+        "alias": ["maximiliano", "maxi", "encargado", "maximiliano d'amico", "enc-01"],
+    },
+    {
+        "id": "HOS-01",
+        "cargo": "Host / Cajero",
+        "nombre": "Host / Cajero 1",
+        "telefono": "573006777089",
+        "alias": ["margarita", "maggie", "caja", "host / cajero 1", "hos-01"],
+    },
+    {
+        "id": "SAL-01",
+        "cargo": "Mesero / Servicio",
+        "nombre": "Mesero 1",
+        "telefono": "+573000000003",
+        "alias": ["mesero 1", "sal-01"],
+    },
+    {
+        "id": "SAL-02",
+        "cargo": "Mesero / Servicio",
+        "nombre": "Mesero 2",
+        "telefono": "+573000000004",
+        "alias": ["mesero 2", "sal-02"],
+    },
+    {
+        "id": "SAL-03",
+        "cargo": "Mesero / Servicio",
+        "nombre": "Mesero 3",
+        "telefono": "+573000000005",
+        "alias": ["mesero 3", "sal-03"],
+    },
+    {
+        "id": "BAR-01",
+        "cargo": "Bartender",
+        "nombre": "Bartender 1",
+        "telefono": "+573000000006",
+        "alias": ["bartender 1", "bar-01"],
+    },
+    {
+        "id": "BAR-02",
+        "cargo": "Bartender",
+        "nombre": "Bartender 2",
+        "telefono": "+573000000007",
+        "alias": ["bartender 2", "bar-02"],
+    },
+]
 
-TELEFONOS_EQUIPO = {
-    "+573021099825": "ENC-01",
-    "573021099825": "ENC-01",
-    "+573000000002": "HOS-01",
-    "+573000000003": "SAL-01",
-    "+573000000004": "SAL-02",
-    "+573000000005": "SAL-03",
-    "+573000000006": "BAR-01",
-    "+573000000007": "BAR-02",
-}
-
-CICLO_RESPALDO = {
+TURNOS_BASE = {
     "Semana 1": {
-        "nota": "Descanso domingo: Mesero 3 | Cero descansos Jue–Sáb | 42h/sem",
-        "equipo": [
-            {"id": "ENC-01", "nombre": "Maximiliano D'Amico", "alias": ALIAS_POR_ID["ENC-01"], "rol": "Encargado de Punto", "turnos": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-            {"id": "HOS-01", "nombre": "Host / Cajero 1", "alias": ALIAS_POR_ID["HOS-01"], "rol": "Host / Cajero", "turnos": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-            {"id": "SAL-01", "nombre": "Mesero 1", "alias": ALIAS_POR_ID["SAL-01"], "rol": "Mesero / Servicio", "turnos": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"]},
-            {"id": "SAL-02", "nombre": "Mesero 2", "alias": ALIAS_POR_ID["SAL-02"], "rol": "Mesero / Servicio", "turnos": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"]},
-            {"id": "SAL-03", "nombre": "Mesero 3", "alias": ALIAS_POR_ID["SAL-03"], "rol": "Mesero / Servicio", "turnos": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "DESCANSO"]},
-            {"id": "BAR-01", "nombre": "Bartender 1", "alias": ALIAS_POR_ID["BAR-01"], "rol": "Bartender", "turnos": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"]},
-            {"id": "BAR-02", "nombre": "Bartender 2", "alias": ALIAS_POR_ID["BAR-02"], "rol": "Bartender", "turnos": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-        ]
+        "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+        "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+        "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+        "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
+        "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:30)", "T4 (12:30-20:00)", "DESCANSO"],
+        "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+        "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
     },
     "Semana 2": {
-        "nota": "Descanso domingo: Mesero 2 | Cero descansos Jue–Sáb | 42h/sem",
-        "equipo": [
-            {"id": "ENC-01", "nombre": "Maximiliano D'Amico", "alias": ALIAS_POR_ID["ENC-01"], "rol": "Encargado de Punto", "turnos": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-            {"id": "HOS-01", "nombre": "Host / Cajero 1", "alias": ALIAS_POR_ID["HOS-01"], "rol": "Host / Cajero", "turnos": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-            {"id": "SAL-01", "nombre": "Mesero 1", "alias": ALIAS_POR_ID["SAL-01"], "rol": "Mesero / Servicio", "turnos": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"]},
-            {"id": "SAL-02", "nombre": "Mesero 2", "alias": ALIAS_POR_ID["SAL-02"], "rol": "Mesero / Servicio", "turnos": ["T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "DESCANSO"]},
-            {"id": "SAL-03", "nombre": "Mesero 3", "alias": ALIAS_POR_ID["SAL-03"], "rol": "Mesero / Servicio", "turnos": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"]},
-            {"id": "BAR-01", "nombre": "Bartender 1", "alias": ALIAS_POR_ID["BAR-01"], "rol": "Bartender", "turnos": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"]},
-            {"id": "BAR-02", "nombre": "Bartender 2", "alias": ALIAS_POR_ID["BAR-02"], "rol": "Bartender", "turnos": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-        ]
+        "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+        "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+        "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+        "SAL-02": ["T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "DESCANSO"],
+        "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"],
+        "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+        "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
     },
     "Semana 3": {
-        "nota": "Descanso domingo: Mesero 1 | Cero descansos Jue–Sáb | 42h/sem",
-        "equipo": [
-            {"id": "ENC-01", "nombre": "Maximiliano D'Amico", "alias": ALIAS_POR_ID["ENC-01"], "rol": "Encargado de Punto", "turnos": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-            {"id": "HOS-01", "nombre": "Host / Cajero 1", "alias": ALIAS_POR_ID["HOS-01"], "rol": "Host / Cajero", "turnos": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-            {"id": "SAL-01", "nombre": "Mesero 1", "alias": ALIAS_POR_ID["SAL-01"], "rol": "Mesero / Servicio", "turnos": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO"]},
-            {"id": "SAL-02", "nombre": "Mesero 2", "alias": ALIAS_POR_ID["SAL-02"], "rol": "Mesero / Servicio", "turnos": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"]},
-            {"id": "SAL-03", "nombre": "Mesero 3", "alias": ALIAS_POR_ID["SAL-03"], "rol": "Mesero / Servicio", "turnos": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"]},
-            {"id": "BAR-01", "nombre": "Bartender 1", "alias": ALIAS_POR_ID["BAR-01"], "rol": "Bartender", "turnos": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"]},
-            {"id": "BAR-02", "nombre": "Bartender 2", "alias": ALIAS_POR_ID["BAR-02"], "rol": "Bartender", "turnos": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"]},
-        ]
-    }
+        "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+        "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+        "SAL-01": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO"],
+        "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
+        "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"],
+        "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
+        "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+    },
 }
 
-_CACHE_TIEMPO = 0.0
-_CACHE_CICLO = None
+_CACHE_PERSONAL_TIEMPO = 0.0
+_CACHE_PERSONAL = None
+_CACHE_TURNOS_TIEMPO = 0.0
+_CACHE_TURNOS = None
 
 
-def cargar_ciclo() -> dict:
-    global _CACHE_TIEMPO, _CACHE_CICLO
-    if not SHEET_CSV_URL:
-        return CICLO_RESPALDO
+def normalizar_telefono(valor: str) -> str:
+    return re.sub(r"\D+", "", valor or "")
+
+
+def cargar_personal() -> list:
+    global _CACHE_PERSONAL_TIEMPO, _CACHE_PERSONAL
+    if not CARGOS_CSV_URL:
+        return PERSONAL_BASE
 
     ahora = time.time()
-    if _CACHE_CICLO is not None and (ahora - _CACHE_TIEMPO) < 60:
-        return _CACHE_CICLO
+    if _CACHE_PERSONAL is not None and (ahora - _CACHE_PERSONAL_TIEMPO) < 60:
+        return _CACHE_PERSONAL
+
+    try:
+        resp = requests.get(CARGOS_CSV_URL, timeout=10)
+        resp.raise_for_status()
+        filas_raw = list(csv.reader(io.StringIO(resp.text)))
+        if len(filas_raw) < 2:
+            return _CACHE_PERSONAL or PERSONAL_BASE
+
+        encabezados = [h.strip().lower() for h in filas_raw[0]]
+        idx_id = encabezados.index("id") if "id" in encabezados else 0
+        idx_cargo = encabezados.index("cargo") if "cargo" in encabezados else (encabezados.index("rol") if "rol" in encabezados else 1)
+        idx_nombre = encabezados.index("nombre") if "nombre" in encabezados else 2
+        idx_tel = next((i for i, h in enumerate(encabezados) if h in ("telefono", "teléfono")), 3)
+        idx_alias = encabezados.index("alias") if "alias" in encabezados else 4
+
+        cargados = []
+        for row in filas_raw[1:]:
+            if not any(c.strip() for c in row):
+                continue
+            emp_id = (row[idx_id] if len(row) > idx_id else "").strip().upper()
+            cargo = (row[idx_cargo] if len(row) > idx_cargo else "").strip()
+            nombre = (row[idx_nombre] if len(row) > idx_nombre else "").strip()
+            telefono = (row[idx_tel] if len(row) > idx_tel else "").strip()
+
+            partes_alias = []
+            if len(row) > idx_alias:
+                partes_alias.append(row[idx_alias])
+                if len(row) > idx_alias + 1:
+                    partes_alias.extend(row[idx_alias + 1:])
+
+            aliases = []
+            for bloque in partes_alias:
+                for token in str(bloque).split(","):
+                    limpio = token.strip().lower()
+                    if limpio and limpio not in aliases:
+                        aliases.append(limpio)
+
+            for extra in [nombre.lower(), emp_id.lower()]:
+                if extra and extra not in aliases:
+                    aliases.append(extra)
+
+            if emp_id and nombre:
+                cargados.append({
+                    "id": emp_id,
+                    "cargo": cargo,
+                    "nombre": nombre,
+                    "telefono": telefono,
+                    "alias": aliases,
+                })
+
+        if cargados:
+            _CACHE_PERSONAL = cargados
+            _CACHE_PERSONAL_TIEMPO = ahora
+            return _CACHE_PERSONAL
+    except Exception as exc:
+        print(f"Aviso leyendo cargos CSV: {exc}")
+
+    return _CACHE_PERSONAL or PERSONAL_BASE
+
+
+def cargar_turnos() -> dict:
+    global _CACHE_TURNOS_TIEMPO, _CACHE_TURNOS
+    if not SHEET_CSV_URL:
+        return TURNOS_BASE
+
+    ahora = time.time()
+    if _CACHE_TURNOS is not None and (ahora - _CACHE_TURNOS_TIEMPO) < 60:
+        return _CACHE_TURNOS
 
     try:
         resp = requests.get(SHEET_CSV_URL, timeout=10)
         resp.raise_for_status()
         reader = csv.DictReader(io.StringIO(resp.text))
-        nuevo_ciclo = {
-            s: {"nota": "Sincronizado desde Google Sheets | 42h/sem", "equipo": []}
-            for s in ["Semana 1", "Semana 2", "Semana 3"]
-        }
+        nuevo = {"Semana 1": {}, "Semana 2": {}, "Semana 3": {}}
         for fila in reader:
             semana = (fila.get("Semana") or "").strip().title()
-            if semana not in nuevo_ciclo:
-                continue
             emp_id = (fila.get("ID") or "").strip().upper()
-            nombre = (fila.get("Nombre") or "").strip()
-            rol = (fila.get("Rol") or "").strip()
-            turnos = [(fila.get(d) or "DESCANSO").strip() for d in DIAS]
-            if emp_id and nombre:
-                nuevo_ciclo[semana]["equipo"].append({
-                    "id": emp_id,
-                    "nombre": nombre,
-                    "alias": ALIAS_POR_ID.get(emp_id, [nombre.lower(), emp_id.lower()]),
-                    "rol": rol,
-                    "turnos": turnos,
-                })
-        if any(nuevo_ciclo[s]["equipo"] for s in nuevo_ciclo):
-            _CACHE_CICLO = nuevo_ciclo
-            _CACHE_TIEMPO = ahora
-            return _CACHE_CICLO
+            if semana in nuevo and emp_id:
+                nuevo[semana][emp_id] = [(fila.get(d) or "DESCANSO").strip() for d in DIAS]
+        if any(nuevo[s] for s in nuevo):
+            _CACHE_TURNOS = nuevo
+            _CACHE_TURNOS_TIEMPO = ahora
+            return _CACHE_TURNOS
     except Exception as exc:
-        print(f"Aviso leyendo Google Sheets CSV: {exc}")
+        print(f"Aviso leyendo turnos CSV: {exc}")
 
-    return _CACHE_CICLO or CICLO_RESPALDO
+    return _CACHE_TURNOS or TURNOS_BASE
+
+
+def buscar_por_telefono(telefono: str, personal: list) -> dict | None:
+    tel_limpio = normalizar_telefono(telefono)
+    if len(tel_limpio) < 7:
+        return None
+    for p in personal:
+        p_limpio = normalizar_telefono(p.get("telefono", ""))
+        if p_limpio and (tel_limpio == p_limpio or tel_limpio.endswith(p_limpio[-10:]) or p_limpio.endswith(tel_limpio[-10:])):
+            return p
+    return None
+
+
+def buscar_por_nombre_o_alias(texto: str, personal: list) -> dict | None:
+    limpio = (texto or "").strip().lower()
+    if not limpio:
+        return None
+    for p in personal:
+        if limpio == p["nombre"].lower() or limpio == p["id"].lower() or limpio in p["alias"]:
+            return p
+    for p in personal:
+        if any(re.search(rf"\b{re.escape(a)}\b", limpio) for a in p["alias"]):
+            return p
+    return None
+
+
+def autenticar_usuario(nombre_o_alias: str = "", telefono: str = "", mensaje: str = "", personal: list = None) -> tuple[dict | None, str | None]:
+    personal = personal or cargar_personal()
+    persona_tel = buscar_por_telefono(telefono, personal)
+    persona_nom = buscar_por_nombre_o_alias(nombre_o_alias, personal)
+    persona_msg = buscar_por_nombre_o_alias(mensaje, personal)
+    tel_en_msg = buscar_por_telefono(mensaje, personal)
+
+    if persona_tel and persona_nom and persona_tel["id"] != persona_nom["id"]:
+        return None, "⚠️ El nombre y el número de teléfono no coinciden con el mismo colaborador."
+
+    if persona_tel and persona_msg and persona_tel["id"] != persona_msg["id"]:
+        return None, "⚠️ Solo puedes consultar la información asociada a tu propio nombre y número de teléfono."
+
+    if persona_nom and persona_msg and persona_nom["id"] != persona_msg["id"]:
+        return None, "⚠️ Solo puedes consultar la información asociada a tu propio nombre y número de teléfono."
+
+    if persona_tel:
+        return persona_tel, None
+    if persona_nom:
+        return persona_nom, None
+    if tel_en_msg:
+        return tel_en_msg, None
+    if persona_msg:
+        return persona_msg, None
+
+    return None, None
+
+
+def obtener_semana_activa(hoy: date) -> str:
+    dias_transcurridos = (hoy - FECHA_INICIO_SEMANA_1).days
+    semanas_transcurridas = max(0, dias_transcurridos // 7)
+    indice_ciclo = (semanas_transcurridas % 3) + 1
+    return f"Semana {indice_ciclo}"
+
+
+def obtener_turno_persona(turnos_map: dict, semana: str, emp_id: str, dia_idx: int) -> str:
+    fila_turnos = turnos_map.get(semana, {}).get(emp_id) or TURNOS_BASE.get(semana, {}).get(emp_id) or ["DESCANSO"] * 7
+    return fila_turnos[dia_idx]
+
+
+def formato_personal_semana(semana: str, persona: dict, turnos_map: dict) -> str:
+    fila_turnos = turnos_map.get(semana, {}).get(persona["id"]) or TURNOS_BASE.get(semana, {}).get(persona["id"]) or ["DESCANSO"] * 7
+    lineas = [
+        f"👋 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}*:",
+        ""
+    ]
+    for i, dia in enumerate(DIAS):
+        turno = fila_turnos[i]
+        icono = "🛑" if turno == "DESCANSO" else "•"
+        lineas.append(f"{icono} *{dia}:* {turno}")
+    lineas.append("")
+    lineas.append("⏱️ _42.0h/sem (6 días x 7.0h, break 30 min no remunerado)._")
+    return "\n".join(lineas)
+
+
+def formato_turno_dia(semana: str, dia_idx: int, persona: dict, turnos_map: dict) -> str:
+    turno = obtener_turno_persona(turnos_map, semana, persona["id"], dia_idx)
+    dia_nombre = DIAS[dia_idx]
+    estado = "🛑 *DESCANSO*" if turno == "DESCANSO" else f"✅ *{turno}*"
+    return (
+        f"📌 *TU TURNO — {dia_nombre.upper()} ({semana.upper()})*\n\n"
+        f"• *Colaborador:* {persona['nombre']} ({persona['cargo']})\n"
+        f"• *Programación:* {estado}"
+    )
+
+
+def procesar_mensaje(texto: str, telefono: str = "", nombre_o_alias: str = "") -> str:
+    personal = cargar_personal()
+    turnos_map = cargar_turnos()
+    ahora = datetime.now(ZONA_HORARIA)
+    hoy = ahora.date()
+    msg = (texto or "").strip().lower()
+
+    persona, error = autenticar_usuario(
+        nombre_o_alias=nombre_o_alias,
+        telefono=telefono,
+        mensaje=msg,
+        personal=personal,
+    )
+    if error:
+        return error
+
+    if not persona:
+        return (
+            "🔒 *Identificación requerida*\n\n"
+            "Solo respondo con la información de tu propio cargo. "
+            "Ingresa tu *nombre* (o alias, ej. *Margarita* / *Maximiliano*) y tu *número de teléfono*."
+        )
+
+    semana = obtener_semana_activa(hoy)
+    for s in ["semana 1", "semana 2", "semana 3"]:
+        if s in msg:
+            semana = s.title()
+            break
+
+    if "hoy" in msg:
+        return formato_turno_dia(semana, hoy.weekday(), persona, turnos_map)
+
+    if "mañana" in msg or "manana" in msg:
+        manana = hoy.fromordinal(hoy.toordinal() + 1)
+        return formato_turno_dia(obtener_semana_activa(manana), manana.weekday(), persona, turnos_map)
+
+    dias_norm = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
+    msg_sin_tilde = msg.replace("é", "e").replace("á", "a")
+    for idx, d_norm in enumerate(dias_norm):
+        if re.search(rf"\b{d_norm}\b", msg_sin_tilde):
+            return formato_turno_dia(semana, idx, persona, turnos_map)
+
+    return formato_personal_semana(semana, persona, turnos_map)
 
 
 CHAT_HTML = """
@@ -134,17 +353,19 @@ CHAT_HTML = """
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Turnos Bot • Chat</title>
+  <title>Turnos Bot • Acceso por Identidad</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { background: #111b21; display: flex; justify-content: center; height: 100dvh; }
     .app { width: 100%; max-width: 480px; height: 100dvh; display: flex; flex-direction: column; background: #efeae2; position: relative; box-shadow: 0 0 25px rgba(0,0,0,0.45); }
-    .header { background: #075e54; color: #fff; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 10; }
+    .header { background: #075e54; color: #fff; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .header-left { display: flex; align-items: center; gap: 10px; }
     .avatar { width: 38px; height: 38px; border-radius: 50%; background: #25d366; color: #075e54; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 16px; }
     .title-box h1 { font-size: 15px; font-weight: 600; }
     .title-box span { font-size: 11px; color: #cde7e3; display: block; }
-    select.user-select { background: #054d44; color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 6px 8px; font-size: 12px; outline: none; max-width: 155px; }
+    .auth-bar { background: #054d44; padding: 8px 12px; display: flex; gap: 8px; }
+    .auth-bar input { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.12); color: #fff; font-size: 12.5px; outline: none; }
+    .auth-bar input::placeholder { color: rgba(255,255,255,0.7); }
     .messages { flex: 1; padding: 14px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background-image: radial-gradient(#d6cfc2 1px, transparent 1px); background-size: 18px 18px; }
     .msg { max-width: 84%; padding: 8px 11px 6px; border-radius: 10px; font-size: 14px; line-height: 1.4; word-wrap: break-word; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.12); }
     .msg.bot { align-self: flex-start; background: #ffffff; color: #111b21; border-top-left-radius: 2px; }
@@ -156,13 +377,11 @@ CHAT_HTML = """
     .quick-bar::-webkit-scrollbar { display: none; }
     .chip { background: #fff; border: 1px solid #d1d7db; color: #075e54; border-radius: 16px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
     .chip.checkin { background: #e7fce3; border-color: #25d366; font-weight: 600; }
-    .chip:active { background: #d9fdd3; }
     .input-bar { background: #f0f2f5; padding: 8px 10px; display: flex; gap: 7px; align-items: center; }
     .input-bar input[type="text"] { flex: 1; border: none; border-radius: 22px; padding: 11px 15px; font-size: 14.5px; outline: none; background: #fff; }
     .cam-btn, .send-btn { width: 42px; height: 42px; border-radius: 50%; border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .cam-btn { background: #ffffff; color: #54656f; border: 1px solid #d1d7db; }
     .send-btn { background: #00a884; color: #fff; }
-    .send-btn:active { background: #008f70; }
   </style>
 </head>
 <body>
@@ -172,18 +391,14 @@ CHAT_HTML = """
         <div class="avatar">TB</div>
         <div class="title-box">
           <h1>Control de Turnos</h1>
-          <span>en línea • ciclo 3 semanas</span>
+          <span>consulta personalizada por identidad</span>
         </div>
       </div>
-      <select id="userSelect" class="user-select" title="Selecciona tu perfil">
-        <option value="ENC-01">Maximiliano (ENC-01)</option>
-        <option value="HOS-01">Host / Cajero 1</option>
-        <option value="SAL-01">Mesero 1</option>
-        <option value="SAL-02">Mesero 2</option>
-        <option value="SAL-03">Mesero 3</option>
-        <option value="BAR-01">Bartender 1</option>
-        <option value="BAR-02">Bartender 2</option>
-      </select>
+    </div>
+
+    <div class="auth-bar">
+      <input id="nameInput" type="text" placeholder="Tu nombre o alias (ej. Margarita)" />
+      <input id="phoneInput" type="tel" placeholder="Tu teléfono (ej. 57300...)" />
     </div>
 
     <div id="messages" class="messages"></div>
@@ -201,7 +416,7 @@ CHAT_HTML = """
     <form class="input-bar" onsubmit="handleSend(event)">
       <input id="photoInput" type="file" accept="image/*" capture="user" style="display:none" onchange="handlePhotoSelected(event)" />
       <button type="button" class="cam-btn" title="Tomar o subir foto de ingreso" onclick="abrirCamara()">📷</button>
-      <input id="msgInput" type="text" placeholder="Escribe un mensaje..." autocomplete="off" />
+      <input id="msgInput" type="text" placeholder="Escribe tu consulta..." autocomplete="off" />
       <button type="submit" class="send-btn">➤</button>
     </form>
   </div>
@@ -209,14 +424,13 @@ CHAT_HTML = """
   <script>
     const messagesEl = document.getElementById("messages");
     const inputEl = document.getElementById("msgInput");
-    const userSelect = document.getElementById("userSelect");
+    const nameInput = document.getElementById("nameInput");
+    const phoneInput = document.getElementById("phoneInput");
     const photoInput = document.getElementById("photoInput");
 
     const params = new URLSearchParams(window.location.search);
-    const urlUser = params.get("user");
-    if (urlUser) {
-      userSelect.value = urlUser.toUpperCase();
-    }
+    if (params.get("name")) nameInput.value = params.get("name");
+    if (params.get("phone")) phoneInput.value = params.get("phone");
 
     function formatWhatsAppText(text) {
       return text
@@ -276,7 +490,8 @@ CHAT_HTML = """
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            user_id: userSelect.value,
+            name: nameInput.value,
+            phone: phoneInput.value,
             image_data_url: dataUrl
           })
         });
@@ -295,7 +510,11 @@ CHAT_HTML = """
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, user_id: userSelect.value })
+          body: JSON.stringify({
+            message: text,
+            name: nameInput.value,
+            phone: phoneInput.value
+          })
         });
         const data = await res.json();
         addBubble(data.reply, "bot");
@@ -313,121 +532,11 @@ CHAT_HTML = """
       sendMessage(text);
     }
 
-    addBubble("👋 ¡Hola! Toca *📷 Registrar ingreso* al llegar a tu turno o consulta *Mi horario* / *Hoy*.", "bot");
+    addBubble("👋 Ingresa tu *nombre* (o alias) y *teléfono* arriba para consultar tu turno o marcar *📷 Registrar ingreso*.", "bot");
   </script>
 </body>
 </html>
 """
-
-
-def obtener_semana_activa(hoy: date) -> str:
-    dias_transcurridos = (hoy - FECHA_INICIO_SEMANA_1).days
-    semanas_transcurridas = max(0, dias_transcurridos // 7)
-    indice_ciclo = (semanas_transcurridas % 3) + 1
-    return f"Semana {indice_ciclo}"
-
-
-def formato_personal(semana: str, persona: dict) -> str:
-    lineas = [
-        f"👋 Hola *{persona['nombre']}*, tu horario de *{semana}* ({persona['rol']}):",
-        ""
-    ]
-    for i, dia in enumerate(DIAS):
-        turno = persona["turnos"][i]
-        icono = "🛑" if turno == "DESCANSO" else "•"
-        lineas.append(f"{icono} *{dia}:* {turno}")
-    lineas.append("")
-    lineas.append("⏱️ _42.0h/sem (6 días x 7.0h, break 30 min no remunerado)._")
-    return "\n".join(lineas)
-
-
-def formato_dia(ciclo: dict, semana: str, dia_idx: int) -> str:
-    w = ciclo[semana]
-    dia_nombre = DIAS[dia_idx]
-    lineas = [f"📌 *EQUIPO DEL DÍA — {dia_nombre.upper()} ({semana.upper()})*", ""]
-    activos = 0
-    for p in w["equipo"]:
-        t = p["turnos"][dia_idx]
-        if t == "DESCANSO":
-            lineas.append(f"🛑 *{p['nombre']}* ({p['rol']}): DESCANSO")
-        else:
-            activos += 1
-            lineas.append(f"✅ *{p['nombre']}* ({p['rol']}): {t}")
-    lineas.append("")
-    lineas.append(f"👥 *Activos:* {activos}/{len(w['equipo'])}")
-    return "\n".join(lineas)
-
-
-def formato_resumen(ciclo: dict, semana: str) -> str:
-    w = ciclo[semana]
-    lineas = [f"📅 *RESUMEN — {semana.upper()}*", f"_{w['nota']}_", ""]
-    for p in w["equipo"]:
-        desc = ", ".join([DIAS[i][:3] for i, t in enumerate(p["turnos"]) if t == "DESCANSO"])
-        lineas.append(f"• *{p['nombre']}*: Descansa *{desc}* | 42h")
-    lineas.append("")
-    lineas.append("💬 _Escribe *mi horario*, un *día* (ej. Domingo) o *Semana 1/2/3*._")
-    return "\n".join(lineas)
-
-
-def buscar_persona(telefono: str, user_id: str, equipo: list) -> dict | None:
-    if user_id:
-        encontrado = next((p for p in equipo if p["id"] == user_id.upper()), None)
-        if encontrado:
-            return encontrado
-    if telefono:
-        limpio = telefono.strip().replace("+", "")
-        emp_id = TELEFONOS_EQUIPO.get(telefono.strip()) or TELEFONOS_EQUIPO.get(f"+{limpio}") or TELEFONOS_EQUIPO.get(limpio)
-        if emp_id:
-            return next((p for p in equipo if p["id"] == emp_id), None)
-    return None
-
-
-def procesar_mensaje(texto: str, telefono: str = "", user_id: str = "") -> str:
-    ciclo = cargar_ciclo()
-    ahora = datetime.now(ZONA_HORARIA)
-    hoy = ahora.date()
-    msg = texto.strip().lower()
-
-    semana = obtener_semana_activa(hoy)
-    for s in ["semana 1", "semana 2", "semana 3"]:
-        if s in msg:
-            semana = s.title()
-            break
-
-    equipo = ciclo[semana]["equipo"]
-
-    if "hoy" in msg:
-        return formato_dia(ciclo, semana, hoy.weekday())
-    if "mañana" in msg or "manana" in msg:
-        manana = hoy.fromordinal(hoy.toordinal() + 1)
-        return formato_dia(ciclo, obtener_semana_activa(manana), manana.weekday())
-
-    dias_norm = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
-    msg_sin_tilde = msg.replace("é", "e").replace("á", "a")
-    for idx, d_norm in enumerate(dias_norm):
-        if d_norm in msg_sin_tilde:
-            return formato_dia(ciclo, semana, idx)
-
-    if "mi horario" in msg or "mis turnos" in msg:
-        persona = buscar_persona(telefono, user_id, equipo)
-        if persona:
-            return formato_personal(semana, persona)
-        return "⚠️ Selecciona tu perfil arriba o escribe tu cargo (ej. *Mesero 1*, *Bartender 2*, *Maximiliano*)."
-
-    for persona in equipo:
-        if any(alias in msg for alias in persona["alias"]):
-            return formato_personal(semana, persona)
-
-    if "semana" in msg or "todos" in msg or "equipo" in msg:
-        return formato_resumen(ciclo, semana)
-
-    return (
-        f"🤖 *Bot de Turnos ({semana} activa)*\n\n"
-        "Escribe o toca una opción:\n"
-        "• *📷 Registrar ingreso* (foto + hora en Drive)\n"
-        "• *Mi horario* / *Hoy* / *Mañana*\n"
-        "• *Semana 1*, *Semana 2* o *Semana 3*"
-    )
 
 
 @app.route("/", methods=["GET"])
@@ -439,30 +548,33 @@ def home_chat():
 def api_chat():
     data = request.get_json(silent=True) or {}
     mensaje = data.get("message", "")
-    user_id = data.get("user_id", "")
-    respuesta = procesar_mensaje(mensaje, user_id=user_id)
+    nombre = data.get("name", "")
+    telefono = data.get("phone", "")
+    respuesta = procesar_mensaje(mensaje, telefono=telefono, nombre_o_alias=nombre)
     return jsonify({"reply": respuesta})
 
 
 @app.route("/api/checkin", methods=["POST"])
 def api_checkin():
     data = request.get_json(silent=True) or {}
-    user_id = (data.get("user_id") or "").strip().upper()
-    image_data_url = data.get("image_data_url") or ""
+    personal = cargar_personal()
+    turnos_map = cargar_turnos()
 
-    ciclo = cargar_ciclo()
+    persona, error = autenticar_usuario(
+        nombre_o_alias=data.get("name", ""),
+        telefono=data.get("phone", ""),
+        personal=personal,
+    )
+    if error or not persona:
+        return jsonify({"reply": error or "⚠️ Ingresa tu nombre y teléfono registrados para marcar ingreso."}), 400
+
     ahora = datetime.now(ZONA_HORARIA)
     hoy = ahora.date()
     semana = obtener_semana_activa(hoy)
-    equipo = ciclo[semana]["equipo"]
-    persona = buscar_persona("", user_id, equipo)
-
-    if not persona:
-        return jsonify({"reply": "⚠️ Selecciona un perfil válido arriba antes de registrar ingreso."}), 400
-
-    turno_hoy = persona["turnos"][hoy.weekday()]
+    turno_hoy = obtener_turno_persona(turnos_map, semana, persona["id"], hoy.weekday())
     fecha_str = ahora.strftime("%Y-%m-%d")
     hora_str = ahora.strftime("%H:%M:%S")
+    image_data_url = data.get("image_data_url") or ""
 
     if not APPS_SCRIPT_URL:
         return jsonify({
@@ -484,7 +596,7 @@ def api_checkin():
         "hora": hora_str,
         "user_id": persona["id"],
         "nombre": persona["nombre"],
-        "rol": persona["rol"],
+        "rol": persona["cargo"],
         "turno_programado": turno_hoy,
         "image_base64": image_base64,
         "mime_type": mime_type,
@@ -497,7 +609,7 @@ def api_checkin():
             return jsonify({
                 "reply": (
                     f"✅ *Ingreso registrado en Google Sheets*\n"
-                    f"• *Colaborador:* {persona['nombre']} ({persona['id']})\n"
+                    f"• *Colaborador:* {persona['nombre']} ({persona['cargo']})\n"
                     f"• *Fecha y hora:* {fecha_str} — {hora_str}\n"
                     f"• *Turno hoy:* {turno_hoy}\n"
                     f"• *Evidencia:* Foto guardada en Drive"
