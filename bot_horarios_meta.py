@@ -1,19 +1,29 @@
 from __future__ import annotations
 
-import csv
-from pathlib import Path
-from typing import Dict, List
+import html
+import os
+import re
+from typing import Dict, List, Optional, Tuple
+
+import requests
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+
+VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "cheers_horarios_token")
+WHATSAPP_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
+PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
 
 DAYS: List[str] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 
 STAFF: List[Dict[str, str]] = [
-    {"id": "ENC-01", "nombre": "Maximiliano D'Amico", "rol": "Encargado de Punto"},
-    {"id": "HOS-01", "nombre": "Cajera / Host", "rol": "Cajera / Host"},
-    {"id": "SAL-01", "nombre": "Mesero 1", "rol": "Mesero"},
-    {"id": "SAL-02", "nombre": "Mesero 2", "rol": "Mesero"},
-    {"id": "SAL-03", "nombre": "Mesero 3", "rol": "Mesero"},
-    {"id": "BAR-01", "nombre": "Bartender 1", "rol": "Bartender"},
-    {"id": "BAR-02", "nombre": "Bartender 2", "rol": "Bartender"},
+    {"id": "ENC-01", "nombre": "Maximiliano D'Amico", "rol": "Encargado de Punto", "alias": "encargado"},
+    {"id": "HOS-01", "nombre": "Cajera / Host", "rol": "Cajera / Host", "alias": "cajera"},
+    {"id": "SAL-01", "nombre": "Mesero 1", "rol": "Mesero", "alias": "mesero"},
+    {"id": "SAL-02", "nombre": "Mesero 2", "rol": "Mesero", "alias": "mesero"},
+    {"id": "SAL-03", "nombre": "Mesero 3", "rol": "Mesero", "alias": "mesero"},
+    {"id": "BAR-01", "nombre": "Bartender 1", "rol": "Bartender", "alias": "bartender"},
+    {"id": "BAR-02", "nombre": "Bartender 2", "rol": "Bartender", "alias": "bartender"},
 ]
 
 SHIFTS: Dict[str, Dict[str, object]] = {
@@ -28,47 +38,47 @@ SCHEDULE_5W: Dict[str, Dict[str, List[str]]] = {
     "Semana 1": {
         "ENC-01": ["T2", "T5", "T2", "T5", "T5", "T5", "DESCANSO"],
         "HOS-01": ["T5", "T5", "T5", "T5", "T5", "T5", "DESCANSO"],
-        "SAL-01": ["T5", "T5", "DESCANSO", "TP", "T5", "T5", "T1"],
-        "SAL-02": ["T5", "T1", "T5", "T5", "T1", "DESCANSO", "T5"],
-        "SAL-03": ["T1", "TP", "TP", "DESCANSO", "TP", "T5", "T5"],
+        "SAL-01": ["TP", "T1", "DESCANSO", "T5", "T5", "TP", "T1"],
+        "SAL-02": ["T5", "T5", "T5", "TP", "T1", "DESCANSO", "TP"],
+        "SAL-03": ["T1", "T5", "T5", "DESCANSO", "TP", "T5", "T5"],
         "BAR-01": ["T5", "T1", "T5", "T1", "T5", "DESCANSO", "T5"],
         "BAR-02": ["T1", "T5", "T1", "T5", "DESCANSO", "T5", "T1"],
     },
     "Semana 2": {
         "ENC-01": ["T5", "T2", "T5", "DESCANSO", "T5", "T5", "T2"],
         "HOS-01": ["DESCANSO", "T5", "T5", "T5", "T5", "T5", "T5"],
-        "SAL-01": ["T1", "T5", "T5", "T5", "DESCANSO", "T5", "T1"],
-        "SAL-02": ["TP", "T1", "TP", "T5", "T5", "DESCANSO", "T5"],
-        "SAL-03": ["T5", "TP", "DESCANSO", "T1", "T5", "T5", "TP"],
-        "BAR-01": ["T1", "T5", "T1", "T5", "T5", "T1", "DESCANSO"],
-        "BAR-02": ["T5", "DESCANSO", "T5", "T1", "T1", "T5", "T5"],
+        "SAL-01": ["T5", "TP", "T5", "T5", "DESCANSO", "T5", "T5"],
+        "SAL-02": ["T5", "T5", "TP", "T1", "TP", "DESCANSO", "T1"],
+        "SAL-03": ["T1", "T1", "DESCANSO", "TP", "T5", "T5", "T5"],
+        "BAR-01": ["T5", "T5", "T5", "T1", "T5", "T1", "DESCANSO"],
+        "BAR-02": ["T1", "DESCANSO", "T1", "T5", "T1", "T5", "T5"],
     },
     "Semana 3": {
         "ENC-01": ["T5", "T5", "DESCANSO", "T2", "T5", "T2", "T5"],
         "HOS-01": ["T5", "T5", "T5", "T5", "T5", "DESCANSO", "T5"],
-        "SAL-01": ["T5", "DESCANSO", "TP", "T5", "T5", "T1", "T5"],
-        "SAL-02": ["T1", "T5", "T5", "TP", "T1", "T5", "DESCANSO"],
-        "SAL-03": ["TP", "TP", "T1", "DESCANSO", "TP", "T1", "T5"],
+        "SAL-01": ["TP", "DESCANSO", "T5", "TP", "T1", "T5", "T5"],
+        "SAL-02": ["T5", "TP", "T1", "T5", "TP", "T1", "DESCANSO"],
+        "SAL-03": ["T1", "T5", "TP", "DESCANSO", "T5", "T5", "T5"],
         "BAR-01": ["T5", "T1", "T5", "DESCANSO", "T5", "T1", "T5"],
         "BAR-02": ["T1", "T5", "T1", "T5", "T1", "T5", "DESCANSO"],
     },
     "Semana 4": {
         "ENC-01": ["T2", "T5", "T5", "T5", "DESCANSO", "T5", "T2"],
         "HOS-01": ["T5", "T5", "T5", "T5", "T5", "T5", "DESCANSO"],
-        "SAL-01": ["T1", "T5", "T1", "TP", "T5", "DESCANSO", "T5"],
-        "SAL-02": ["T5", "TP", "DESCANSO", "T5", "T1", "T5", "T1"],
-        "SAL-03": ["TP", "T1", "T5", "T1", "TP", "T5", "DESCANSO"],
-        "BAR-01": ["T1", "T5", "T1", "T5", "DESCANSO", "T5", "T1"],
-        "BAR-02": ["T5", "T1", "T5", "T1", "T5", "DESCANSO", "T5"],
+        "SAL-01": ["T5", "TP", "T5", "T5", "T5", "DESCANSO", "TP"],
+        "SAL-02": ["T5", "T5", "DESCANSO", "TP", "T5", "T5", "T5"],
+        "SAL-03": ["T1", "T1", "TP", "T1", "T1", "T5", "DESCANSO"],
+        "BAR-01": ["T5", "T1", "T5", "T1", "DESCANSO", "T5", "T5"],
+        "BAR-02": ["T1", "T5", "T1", "T5", "T5", "DESCANSO", "T1"],
     },
     "Semana 5": {
         "ENC-01": ["T5", "DESCANSO", "T2", "T5", "T5", "T5", "T2"],
         "HOS-01": ["T5", "T5", "DESCANSO", "T5", "T5", "T5", "T5"],
-        "SAL-01": ["T5", "T1", "T5", "T1", "T5", "T1", "DESCANSO"],
-        "SAL-02": ["DESCANSO", "TP", "T1", "T5", "TP", "T5", "T1"],
-        "SAL-03": ["T1", "T5", "TP", "T5", "T1", "DESCANSO", "T5"],
-        "BAR-01": ["T5", "T1", "T5", "T1", "DESCANSO", "T5", "T1"],
-        "BAR-02": ["T1", "T5", "T1", "T5", "T5", "T1", "DESCANSO"],
+        "SAL-01": ["T5", "T5", "TP", "T1", "T1", "TP", "DESCANSO"],
+        "SAL-02": ["DESCANSO", "T5", "T5", "T5", "TP", "T5", "T5"],
+        "SAL-03": ["T5", "T1", "T1", "T5", "T5", "DESCANSO", "T5"],
+        "BAR-01": ["T5", "T1", "T5", "T1", "DESCANSO", "T1", "T5"],
+        "BAR-02": ["T1", "T5", "T1", "T5", "T5", "T5", "DESCANSO"],
     },
 }
 
@@ -79,39 +89,150 @@ def format_shift(person_id: str, code: str) -> str:
     return f"{code} ({SHIFTS[code]['horario']})"
 
 
-def export_csv(output_path: Path) -> None:
-    headers = [
-        "Semana",
-        "ID",
-        "Nombre",
-        "Rol",
-        *DAYS,
-        "Días Trabajados",
-        "Horas Semanales",
-        "Cierres 23:00 (T5/TP)",
-        "Turnos Partidos (TP)",
+def format_person_week(person: Dict[str, str], week: str) -> str:
+    codes = SCHEDULE_5W[week][person["id"]]
+    lines = [f"*{person['nombre']}* ({person['id']} - {person['rol']}) | *{week}*"]
+    for day, code in zip(DAYS, codes):
+        lines.append(f"• {day}: {format_shift(person['id'], code)}")
+    work_days = sum(1 for c in codes if c != "DESCANSO")
+    closes = sum(1 for c in codes if bool(SHIFTS[c]["cierre_23"]))
+    splits = sum(1 for c in codes if bool(SHIFTS[c]["partido"]))
+    lines.append(f"Total: {work_days} días ({work_days * 7.5:.1f} h) | Cierres 23:00: {closes} | TP: {splits}")
+    return "\n".join(lines)
+
+
+def build_schedule_reply(text: str) -> str:
+    cleaned = text.strip()
+    lower = cleaned.lower()
+
+    if lower in {"hola", "menu", "menú", "ayuda", "inicio"}:
+        return (
+            "Consulta de horarios (5 semanas — cierre 23:00):\n"
+            "• Por código: *ENC-01*, *HOS-01*, *SAL-01*, *SAL-02*, *SAL-03*, *BAR-01*, *BAR-02*\n"
+            "• Por cargo: *encargado*, *cajera*, *meseros*, *bartenders*\n"
+            "• Agrega la semana (ej. *meseros semana 2* o *BAR-01 semana 3*). Por defecto: *Semana 1*."
+        )
+
+    week_match = re.search(r"semana\s*([1-5])", lower)
+    week = f"Semana {week_match.group(1)}" if week_match else "Semana 1"
+
+    for person in STAFF:
+        if person["id"].lower() in lower:
+            return format_person_week(person, week)
+
+    matched_group: Optional[Tuple[str, List[Dict[str, str]]]] = None
+    if "encargado" in lower or "maximiliano" in lower or "maxi" in lower:
+        matched_group = ("Encargado de Punto", [p for p in STAFF if p["id"] == "ENC-01"])
+    elif "cajera" in lower or "host" in lower:
+        matched_group = ("Cajera / Host", [p for p in STAFF if p["id"] == "HOS-01"])
+    elif "mesero" in lower or "salon" in lower or "salón" in lower:
+        matched_group = ("Meseros", [p for p in STAFF if p["rol"] == "Mesero"])
+    elif "bartender" in lower or "barra" in lower or "bar" in lower:
+        matched_group = ("Bartenders", [p for p in STAFF if p["rol"] == "Bartender"])
+
+    if matched_group:
+        _, members = matched_group
+        return "\n\n".join(format_person_week(m, week) for m in members)
+
+    return (
+        f"No reconocí el cargo o código en *{cleaned}*. "
+        "Envía *ENC-01*, *HOS-01*, *meseros*, *bartenders* o *menú*."
+    )
+
+
+def send_whatsapp_text(to_wa_id: str, body: str) -> None:
+    if not WHATSAPP_TOKEN or not PHONE_NUMBER_ID:
+        return
+    url = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
+    headers = {
+        "Authorization": f"Bearer {WHATSAPP_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": to_wa_id,
+        "type": "text",
+        "text": {"body": body[:4000]},
+    }
+    requests.post(url, headers=headers, json=payload, timeout=10)
+
+
+@app.get("/")
+def index():
+    return jsonify({"status": "ok", "service": "bot-horarios-whatsapp", "preview": "/preview"}), 200
+
+
+@app.get("/preview")
+def preview():
+    query = request.args.get("q", "encargado semana 1")
+    reply = build_schedule_reply(query)
+    quick_queries = [
+        ("Encargado (S1)", "encargado semana 1"),
+        ("Cajera / Host (S1)", "cajera semana 1"),
+        ("Meseros (S1)", "meseros semana 1"),
+        ("Bartenders (S1)", "bartenders semana 1"),
+        ("Meseros (S2)", "meseros semana 2"),
+        ("Bartenders (S3)", "bartenders semana 3"),
     ]
+    buttons = " ".join(
+        f'<a href="/preview?q={html.escape(q)}" style="display:inline-block;margin:4px;padding:8px 12px;'
+        f'background:#1f2937;color:#fff;text-decoration:none;border-radius:6px;font-size:13px;">{html.escape(label)}</a>'
+        for label, q in quick_queries
+    )
+    page = f"""<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pruebas Bot Horarios (23:00)</title>
+</head>
+<body style="font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;background:#f9fafb;color:#111827;">
+  <h2 style="margin-bottom:8px;">Simulador WhatsApp — Horarios (Cierre 23:00)</h2>
+  <p style="color:#4b5563;margin-top:0;">Prueba consultas por cargo, código (<code>ENC-01</code>, <code>HOS-01</code>, <code>SAL-01..03</code>, <code>BAR-01..02</code>) y semana (1 a 5).</p>
+  <div style="margin-bottom:16px;">{buttons}</div>
+  <form method="get" action="/preview" style="display:flex;gap:8px;margin-bottom:16px;">
+    <input type="text" name="q" value="{html.escape(query)}" placeholder="Ej: meseros semana 4"
+           style="flex:1;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:15px;" />
+    <button type="submit" style="padding:10px 16px;background:#059669;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Consultar</button>
+  </form>
+  <div style="background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:16px;white-space:pre-wrap;line-height:1.5;font-size:14px;">{html.escape(reply)}</div>
+</body>
+</html>"""
+    return page, 200, {"Content-Type": "text/html; charset=utf-8"}
 
-    with output_path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(headers)
 
-        for week, week_map in SCHEDULE_5W.items():
-            for person in STAFF:
-                pid = person["id"]
-                codes = week_map[pid]
-                formatted = [format_shift(pid, c) for c in codes]
-                work_days = sum(1 for c in codes if c != "DESCANSO")
-                hours = work_days * 7.5
-                closes = sum(1 for c in codes if bool(SHIFTS[c]["cierre_23"]))
-                splits = sum(1 for c in codes if bool(SHIFTS[c]["partido"]))
+@app.get("/webhook")
+def verify_webhook():
+    mode = request.args.get("hub.mode")
+    token = request.args.get("hub.verify_token")
+    challenge = request.args.get("hub.challenge")
+    if mode == "subscribe" and token == VERIFY_TOKEN and challenge:
+        return challenge, 200
+    return "Forbidden", 403
 
-                writer.writerow(
-                    [week, pid, person["nombre"], person["rol"], *formatted, work_days, hours, closes, splits]
-                )
+
+@app.post("/webhook")
+def webhook():
+    data = request.get_json(silent=True) or {}
+    for entry in data.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            for msg in value.get("messages", []):
+                if msg.get("type") == "text":
+                    sender = msg.get("from", "")
+                    text = msg.get("text", {}).get("body", "")
+                    reply = build_schedule_reply(text)
+                    send_whatsapp_text(sender, reply)
+    return jsonify({"status": "ok"}), 200
+
+
+@app.post("/test")
+def test_endpoint():
+    payload = request.get_json(silent=True) or {}
+    query = payload.get("mensaje", "menú")
+    return jsonify({"consulta": query, "respuesta": build_schedule_reply(query)}), 200
 
 
 if __name__ == "__main__":
-    out_file = Path("horarios_5_semanas_cierre_2300.csv")
-    export_csv(out_file)
-    print(f"CSV generado en: {out_file.resolve()}")
+    port = int(os.getenv("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port)
