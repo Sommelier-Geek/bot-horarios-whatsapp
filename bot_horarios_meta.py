@@ -1,238 +1,143 @@
-from __future__ import annotations
+from copy import copy
+import openpyxl
 
-import html
-import os
-import re
-from typing import Dict, List, Optional, Tuple
+SRC_FILE = "Cronograma_5_Semanas_Propinas_Interactivas_2026-v2.xlsx"
+OUT_FILE = "Cronograma_5_Semanas_Propinas_Interactivas_2026-v2_2.xlsx"
 
-import requests
-from flask import Flask, jsonify, request
+wb = openpyxl.load_workbook(SRC_FILE)
 
-app = Flask(__name__)
+# 1. Actualizar "Catalogo Turnos" con los nuevos turnos y horas nocturnas desde 19:00
+ws_cat = wb["Catalogo Turnos"]
+ws_cat["A1"] = "CATÁLOGO DE TURNOS OPERATIVOS (CIERRE 23:00 — RECARGO NOCTURNO DESDE 19:00)"
 
-VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "cheers_horarios_token")
-WHATSAPP_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
-PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
-
-DAYS: List[str] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
-
-STAFF: List[Dict[str, str]] = [
-    {"id": "ENC-01", "nombre": "Maximiliano D'Amico", "rol": "Encargado de Punto", "alias": "encargado"},
-    {"id": "HOS-01", "nombre": "Cajera / Host", "rol": "Cajera / Host", "alias": "cajera"},
-    {"id": "SAL-01", "nombre": "Mesero 1", "rol": "Mesero", "alias": "mesero"},
-    {"id": "SAL-02", "nombre": "Mesero 2", "rol": "Mesero", "alias": "mesero"},
-    {"id": "SAL-03", "nombre": "Mesero 3", "rol": "Mesero", "alias": "mesero"},
-    {"id": "BAR-01", "nombre": "Bartender 1", "rol": "Bartender", "alias": "bartender"},
-    {"id": "BAR-02", "nombre": "Bartender 2", "rol": "Bartender", "alias": "bartender"},
+# Columnas en Catalogo Turnos (filas 5 a 13):
+# A: Código / Etiqueta | B: Hora Entrada | C: Hora Salida | D: Horas Efectivas | E: Tiempo Break | F: Horas Nocturnas | G: Horas Diurnas | H: Descripción Operativa
+nuevo_catalogo = [
+    ("T1 (10:30-18:00)", "10:30", "18:00", 7.5, 0.0, 0.0, 7.5, "Apertura de sala/barra y servicio diurno (7.5h efectivas, 0h nocturna)"),
+    ("T2 (12:00-19:30)", "12:00", "19:30", 7.5, 0.0, 0.5, 7.0, "Servicio central de almuerzo y tarde con inicio nocturno a las 19:00 (0.5h noct.)"),
+    ("T5 (15:30-23:00)", "15:30", "23:00", 7.5, 0.0, 4.0, 3.5, "Tarde y cierre operativo hasta las 23:00: arqueo de caja/POS, cierre y orden (4.0h noct.)"),
+    ("TP (11:00-14:30 / 19:00-23:00)", "11:00/19:00", "14:30/23:00", 7.5, 0.0, 4.0, 3.5, "Turno partido: pico de almuerzo (3.5h diurnas) y cierre nocturno (4.0h nocturnas)"),
+    ("DESCANSO", "-", "-", 0.0, 0.0, 0.0, 0.0, "Día de descanso obligatorio semanal remunerado"),
 ]
 
-SHIFTS: Dict[str, Dict[str, object]] = {
-    "T1": {"horario": "10:30-18:00", "horas": 7.5, "cierre_23": False, "partido": False},
-    "T2": {"horario": "12:00-19:30", "horas": 7.5, "cierre_23": False, "partido": False},
-    "T5": {"horario": "15:30-23:00", "horas": 7.5, "cierre_23": True, "partido": False},
-    "TP": {"horario": "11:00-14:30 / 19:00-23:00", "horas": 7.5, "cierre_23": True, "partido": True},
-    "DESCANSO": {"horario": "DESCANSO", "horas": 0.0, "cierre_23": False, "partido": False},
-}
+# Limpiar filas 5 a 13 y escribir el nuevo catálogo (A5:H9)
+for r in range(5, 14):
+    for c in range(1, 9):
+        ws_cat.cell(r, c).value = None
 
-SCHEDULE_5W: Dict[str, Dict[str, List[str]]] = {
+for idx, row_data in enumerate(nuevo_catalogo, start=5):
+    for c_idx, val in enumerate(row_data, start=1):
+        ws_cat.cell(idx, c_idx).value = val
+
+# 2. Nuevos cronogramas de 5 semanas (Lunes a Domingo)
+SCHEDULE_5W = {
     "Semana 1": {
-        "ENC-01": ["T2", "T5", "T2", "T5", "T5", "T5", "DESCANSO"],
-        "HOS-01": ["T5", "T5", "T5", "T5", "T5", "T5", "DESCANSO"],
-        "SAL-01": ["TP", "T1", "DESCANSO", "T5", "T5", "TP", "T1"],
-        "SAL-02": ["T5", "T5", "T5", "TP", "T1", "DESCANSO", "TP"],
-        "SAL-03": ["T1", "T5", "T5", "DESCANSO", "TP", "T5", "T5"],
-        "BAR-01": ["T5", "T1", "T5", "T1", "T5", "DESCANSO", "T5"],
-        "BAR-02": ["T1", "T5", "T1", "T5", "DESCANSO", "T5", "T1"],
+        "ENC-01": ["T2 (12:00-19:30)", "T5 (15:30-23:00)", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
+        "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
+        "SAL-01": ["TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)"],
+        "SAL-02": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)"],
+        "SAL-03": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)"],
+        "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T1 (10:30-18:00)"],
     },
     "Semana 2": {
-        "ENC-01": ["T5", "T2", "T5", "DESCANSO", "T5", "T5", "T2"],
-        "HOS-01": ["DESCANSO", "T5", "T5", "T5", "T5", "T5", "T5"],
-        "SAL-01": ["T5", "TP", "T5", "T5", "DESCANSO", "T5", "T5"],
-        "SAL-02": ["T5", "T5", "TP", "T1", "TP", "DESCANSO", "T1"],
-        "SAL-03": ["T1", "T1", "DESCANSO", "TP", "T5", "T5", "T5"],
-        "BAR-01": ["T5", "T5", "T5", "T1", "T5", "T1", "DESCANSO"],
-        "BAR-02": ["T1", "DESCANSO", "T1", "T5", "T1", "T5", "T5"],
+        "ENC-01": ["T5 (15:30-23:00)", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T2 (12:00-19:30)"],
+        "HOS-01": ["DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "SAL-01": ["T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "SAL-02": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "TP (11:00-14:30 / 19:00-23:00)", "DESCANSO", "T1 (10:30-18:00)"],
+        "SAL-03": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "BAR-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "DESCANSO"],
+        "BAR-02": ["T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
     },
     "Semana 3": {
-        "ENC-01": ["T5", "T5", "DESCANSO", "T2", "T5", "T2", "T5"],
-        "HOS-01": ["T5", "T5", "T5", "T5", "T5", "DESCANSO", "T5"],
-        "SAL-01": ["TP", "DESCANSO", "T5", "TP", "T1", "T5", "T5"],
-        "SAL-02": ["T5", "TP", "T1", "T5", "TP", "T1", "DESCANSO"],
-        "SAL-03": ["T1", "T5", "TP", "DESCANSO", "T5", "T5", "T5"],
-        "BAR-01": ["T5", "T1", "T5", "DESCANSO", "T5", "T1", "T5"],
-        "BAR-02": ["T1", "T5", "T1", "T5", "T1", "T5", "DESCANSO"],
+        "ENC-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "T2 (12:00-19:30)", "T5 (15:30-23:00)"],
+        "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)"],
+        "SAL-01": ["TP (11:00-14:30 / 19:00-23:00)", "DESCANSO", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "SAL-02": ["T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "DESCANSO"],
+        "SAL-03": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)"],
+        "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO"],
     },
     "Semana 4": {
-        "ENC-01": ["T2", "T5", "T5", "T5", "DESCANSO", "T5", "T2"],
-        "HOS-01": ["T5", "T5", "T5", "T5", "T5", "T5", "DESCANSO"],
-        "SAL-01": ["T5", "TP", "T5", "T5", "T5", "DESCANSO", "TP"],
-        "SAL-02": ["T5", "T5", "DESCANSO", "TP", "T5", "T5", "T5"],
-        "SAL-03": ["T1", "T1", "TP", "T1", "T1", "T5", "DESCANSO"],
-        "BAR-01": ["T5", "T1", "T5", "T1", "DESCANSO", "T5", "T5"],
-        "BAR-02": ["T1", "T5", "T1", "T5", "T5", "DESCANSO", "T1"],
+        "ENC-01": ["T2 (12:00-19:30)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T2 (12:00-19:30)"],
+        "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
+        "SAL-01": ["T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)"],
+        "SAL-02": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)"],
+        "SAL-03": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO"],
+        "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T1 (10:30-18:00)"],
     },
     "Semana 5": {
-        "ENC-01": ["T5", "DESCANSO", "T2", "T5", "T5", "T5", "T2"],
-        "HOS-01": ["T5", "T5", "DESCANSO", "T5", "T5", "T5", "T5"],
-        "SAL-01": ["T5", "T5", "TP", "T1", "T1", "TP", "DESCANSO"],
-        "SAL-02": ["DESCANSO", "T5", "T5", "T5", "TP", "T5", "T5"],
-        "SAL-03": ["T5", "T1", "T1", "T5", "T5", "DESCANSO", "T5"],
-        "BAR-01": ["T5", "T1", "T5", "T1", "DESCANSO", "T1", "T5"],
-        "BAR-02": ["T1", "T5", "T1", "T5", "T5", "T5", "DESCANSO"],
+        "ENC-01": ["T5 (15:30-23:00)", "DESCANSO", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T2 (12:00-19:30)"],
+        "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "SAL-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "TP (11:00-14:30 / 19:00-23:00)", "DESCANSO"],
+        "SAL-02": ["DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+        "SAL-03": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)"],
+        "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T5 (15:30-23:00)"],
+        "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
     },
 }
 
+ws_cron = wb["Cronograma 5 Semanas"]
+ws_cron["A2"] = "Operación con cierre 23:00 (incluye turnos T1, T2, T5 y turno partido TP) | Recargo nocturno desde 19:00 (7:00 p.m.)"
 
-def format_shift(person_id: str, code: str) -> str:
-    if code == "DESCANSO":
-        return "DESCANSO (Respaldo caja)" if person_id == "HOS-01" else "DESCANSO"
-    return f"{code} ({SHIFTS[code]['horario']})"
+week_blocks = [
+    ("Semana 1", 6),
+    ("Semana 2", 17),
+    ("Semana 3", 28),
+    ("Semana 4", 39),
+    ("Semana 5", 50),
+]
 
+for wk_name, start_row in week_blocks:
+    wk_data = SCHEDULE_5W[wk_name]
+    for offset in range(7):
+        r = start_row + offset
+        pid = ws_cron.cell(r, 1).value
+        if pid in wk_data:
+            for d_idx, shift_label in enumerate(wk_data[pid]):
+                ws_cron.cell(r, 4 + d_idx).value = shift_label
+        # Apuntar SUMPRODUCT al rango actualizado 'Catalogo Turnos'!$A$5:$A$9
+        ws_cron.cell(r, 14).value = f"=SUMPRODUCT(SUMIF('Catalogo Turnos'!$A$5:$A$9, D{r}:J{r}, 'Catalogo Turnos'!$D$5:$D$9))"
+        ws_cron.cell(r, 16).value = f"=SUMPRODUCT(SUMIF('Catalogo Turnos'!$A$5:$A$9, D{r}:J{r}, 'Catalogo Turnos'!$F$5:$F$9))"
 
-def format_person_week(person: Dict[str, str], week: str) -> str:
-    codes = SCHEDULE_5W[week][person["id"]]
-    lines = [f"*{person['nombre']}* ({person['id']} - {person['rol']}) | *{week}*"]
-    for day, code in zip(DAYS, codes):
-        lines.append(f"• {day}: {format_shift(person['id'], code)}")
-    work_days = sum(1 for c in codes if c != "DESCANSO")
-    closes = sum(1 for c in codes if bool(SHIFTS[c]["cierre_23"]))
-    splits = sum(1 for c in codes if bool(SHIFTS[c]["partido"]))
-    lines.append(f"Total: {work_days} días ({work_days * 7.5:.1f} h) | Cierres 23:00: {closes} | TP: {splits}")
-    return "\n".join(lines)
+# 3. Corregir referencias de filas en "Consolidado 5 Semanas" (filas 5 a 11)
+# Filas de personas en Cronograma 5 Semanas por semana:
+# S1: 6..12 | S2: 17..23 | S3: 28..34 | S4: 39..45 | S5: 50..56
+ws_cons = wb["Consolidado 5 Semanas"]
+person_rows = {
+    5: (6, 17, 28, 39, 50),
+    6: (7, 18, 29, 40, 51),
+    7: (8, 19, 30, 41, 52),
+    8: (9, 20, 31, 42, 53),
+    9: (10, 21, 32, 43, 54),
+    10: (11, 22, 33, 44, 55),
+    11: (12, 23, 34, 45, 56),
+}
 
-
-def build_schedule_reply(text: str) -> str:
-    cleaned = text.strip()
-    lower = cleaned.lower()
-
-    if lower in {"hola", "menu", "menú", "ayuda", "inicio"}:
-        return (
-            "Consulta de horarios (5 semanas — cierre 23:00):\n"
-            "• Por código: *ENC-01*, *HOS-01*, *SAL-01*, *SAL-02*, *SAL-03*, *BAR-01*, *BAR-02*\n"
-            "• Por cargo: *encargado*, *cajera*, *meseros*, *bartenders*\n"
-            "• Agrega la semana (ej. *meseros semana 2* o *BAR-01 semana 3*). Por defecto: *Semana 1*."
-        )
-
-    week_match = re.search(r"semana\s*([1-5])", lower)
-    week = f"Semana {week_match.group(1)}" if week_match else "Semana 1"
-
-    for person in STAFF:
-        if person["id"].lower() in lower:
-            return format_person_week(person, week)
-
-    matched_group: Optional[Tuple[str, List[Dict[str, str]]]] = None
-    if "encargado" in lower or "maximiliano" in lower or "maxi" in lower:
-        matched_group = ("Encargado de Punto", [p for p in STAFF if p["id"] == "ENC-01"])
-    elif "cajera" in lower or "host" in lower:
-        matched_group = ("Cajera / Host", [p for p in STAFF if p["id"] == "HOS-01"])
-    elif "mesero" in lower or "salon" in lower or "salón" in lower:
-        matched_group = ("Meseros", [p for p in STAFF if p["rol"] == "Mesero"])
-    elif "bartender" in lower or "barra" in lower or "bar" in lower:
-        matched_group = ("Bartenders", [p for p in STAFF if p["rol"] == "Bartender"])
-
-    if matched_group:
-        _, members = matched_group
-        return "\n\n".join(format_person_week(m, week) for m in members)
-
-    return (
-        f"No reconocí el cargo o código en *{cleaned}*. "
-        "Envía *ENC-01*, *HOS-01*, *meseros*, *bartenders* o *menú*."
+for r_cons, (r1, r2, r3, r4, r5) in person_rows.items():
+    ws_cons.cell(r_cons, 4).value = (
+        f"='Cronograma 5 Semanas'!N{r1}+'Cronograma 5 Semanas'!N{r2}+"
+        f"'Cronograma 5 Semanas'!N{r3}+'Cronograma 5 Semanas'!N{r4}+'Cronograma 5 Semanas'!N{r5}"
+    )
+    ws_cons.cell(r_cons, 6).value = (
+        f"='Cronograma 5 Semanas'!P{r1}+'Cronograma 5 Semanas'!P{r2}+"
+        f"'Cronograma 5 Semanas'!P{r3}+'Cronograma 5 Semanas'!P{r4}+'Cronograma 5 Semanas'!P{r5}"
+    )
+    ws_cons.cell(r_cons, 7).value = (
+        f"=IF('Cronograma 5 Semanas'!J{r1}<>\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r2}<>\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r3}<>\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r4}<>\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r5}<>\"DESCANSO\",1,0)"
+    )
+    ws_cons.cell(r_cons, 8).value = (
+        f"=IF('Cronograma 5 Semanas'!J{r1}=\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r2}=\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r3}=\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r4}=\"DESCANSO\",1,0)+"
+        f"IF('Cronograma 5 Semanas'!J{r5}=\"DESCANSO\",1,0)"
     )
 
-
-def send_whatsapp_text(to_wa_id: str, body: str) -> None:
-    if not WHATSAPP_TOKEN or not PHONE_NUMBER_ID:
-        return
-    url = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
-    headers = {
-        "Authorization": f"Bearer {WHATSAPP_TOKEN}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "messaging_product": "whatsapp",
-        "to": to_wa_id,
-        "type": "text",
-        "text": {"body": body[:4000]},
-    }
-    requests.post(url, headers=headers, json=payload, timeout=10)
-
-
-@app.get("/")
-def index():
-    return jsonify({"status": "ok", "service": "bot-horarios-whatsapp", "preview": "/preview"}), 200
-
-
-@app.get("/preview")
-def preview():
-    query = request.args.get("q", "encargado semana 1")
-    reply = build_schedule_reply(query)
-    quick_queries = [
-        ("Encargado (S1)", "encargado semana 1"),
-        ("Cajera / Host (S1)", "cajera semana 1"),
-        ("Meseros (S1)", "meseros semana 1"),
-        ("Bartenders (S1)", "bartenders semana 1"),
-        ("Meseros (S2)", "meseros semana 2"),
-        ("Bartenders (S3)", "bartenders semana 3"),
-    ]
-    buttons = " ".join(
-        f'<a href="/preview?q={html.escape(q)}" style="display:inline-block;margin:4px;padding:8px 12px;'
-        f'background:#1f2937;color:#fff;text-decoration:none;border-radius:6px;font-size:13px;">{html.escape(label)}</a>'
-        for label, q in quick_queries
-    )
-    page = f"""<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pruebas Bot Horarios (23:00)</title>
-</head>
-<body style="font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;background:#f9fafb;color:#111827;">
-  <h2 style="margin-bottom:8px;">Simulador WhatsApp — Horarios (Cierre 23:00)</h2>
-  <p style="color:#4b5563;margin-top:0;">Prueba consultas por cargo, código (<code>ENC-01</code>, <code>HOS-01</code>, <code>SAL-01..03</code>, <code>BAR-01..02</code>) y semana (1 a 5).</p>
-  <div style="margin-bottom:16px;">{buttons}</div>
-  <form method="get" action="/preview" style="display:flex;gap:8px;margin-bottom:16px;">
-    <input type="text" name="q" value="{html.escape(query)}" placeholder="Ej: meseros semana 4"
-           style="flex:1;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:15px;" />
-    <button type="submit" style="padding:10px 16px;background:#059669;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Consultar</button>
-  </form>
-  <div style="background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:16px;white-space:pre-wrap;line-height:1.5;font-size:14px;">{html.escape(reply)}</div>
-</body>
-</html>"""
-    return page, 200, {"Content-Type": "text/html; charset=utf-8"}
-
-
-@app.get("/webhook")
-def verify_webhook():
-    mode = request.args.get("hub.mode")
-    token = request.args.get("hub.verify_token")
-    challenge = request.args.get("hub.challenge")
-    if mode == "subscribe" and token == VERIFY_TOKEN and challenge:
-        return challenge, 200
-    return "Forbidden", 403
-
-
-@app.post("/webhook")
-def webhook():
-    data = request.get_json(silent=True) or {}
-    for entry in data.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
-            for msg in value.get("messages", []):
-                if msg.get("type") == "text":
-                    sender = msg.get("from", "")
-                    text = msg.get("text", {}).get("body", "")
-                    reply = build_schedule_reply(text)
-                    send_whatsapp_text(sender, reply)
-    return jsonify({"status": "ok"}), 200
-
-
-@app.post("/test")
-def test_endpoint():
-    payload = request.get_json(silent=True) or {}
-    query = payload.get("mensaje", "menú")
-    return jsonify({"consulta": query, "respuesta": build_schedule_reply(query)}), 200
-
-
-if __name__ == "__main__":
-    port = int(os.getenv("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port)
+wb.save(OUT_FILE)
+print("Generado:", OUT_FILE)
