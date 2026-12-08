@@ -169,6 +169,28 @@ def index():
 
 
 @app.get("/preview")
+@app.get("/cargo/<rol>")
+def por_cargo(rol: str):
+    semana_param = request.args.get("semana", "").strip()
+    semana_suffix = f" semana {semana_param}" if semana_param in {"1", "2", "3", "4", "5"} else ""
+    consulta = f"{rol}{semana_suffix}"
+    reply = build_schedule_reply(consulta)
+    return (
+        f"<!doctype html><html lang='es'><head><meta charset='utf-8'/>"
+        f"<title>Horario - {html.escape(rol)}</title></head>"
+        f"<body style='font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;background:#f9fafb;color:#111827;'>"
+        f"<h2>Horario por cargo: {html.escape(rol)}</h2>"
+        f"<p style='color:#4b5563;'>Semanas: "
+        f"<a href='/cargo/{html.escape(rol)}?semana=1'>S1</a> · "
+        f"<a href='/cargo/{html.escape(rol)}?semana=2'>S2</a> · "
+        f"<a href='/cargo/{html.escape(rol)}?semana=3'>S3</a> · "
+        f"<a href='/cargo/{html.escape(rol)}?semana=4'>S4</a> · "
+        f"<a href='/cargo/{html.escape(rol)}?semana=5'>S5</a></p>"
+        f"<div style='background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:16px;white-space:pre-wrap;line-height:1.5;font-size:14px;'>"
+        f"{html.escape(reply)}</div></body></html>",
+        200,
+        {"Content-Type": "text/html; charset=utf-8"},
+    )
 def preview():
     query = request.args.get("q", "encargado semana 1")
     reply = build_schedule_reply(query)
