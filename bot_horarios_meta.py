@@ -75,42 +75,63 @@ PERSONAL_BASE = [
     },
 ]
 
-_CICLO_1_2 = {
-    "ENC-01": ["DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-    "HOS-01": ["T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-    "SAL-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-    "SAL-02": ["T1 (10:30-18:00)", "DESCANSO", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)"],
-    "SAL-03": ["T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T4 (12:30-20:30)", "T4 (12:30-20:00)", "DESCANSO"],
-    "BAR-01": ["DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-    "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+# Nuevos horarios — Cierre 23:00 (T1, T2, T5, TP y DESCANSO)
+_SEMANA_1 = {
+    "ENC-01": ["T2 (12:00-19:30)", "T5 (15:30-23:00)", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
+    "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
+    "SAL-01": ["TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)"],
+    "SAL-02": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)"],
+    "SAL-03": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)"],
+    "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T1 (10:30-18:00)"],
 }
 
-_CICLO_3_4 = {
-    "ENC-01": ["T3 (11:30-19:00)", "T3 (11:30-19:00)", "DESCANSO", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T4 (12:30-20:00)"],
-    "HOS-01": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
-    "SAL-01": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T1 (10:30-18:00)"],
-    "SAL-02": ["T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)", "DESCANSO", "T1 (10:30-18:00)"],
-    "SAL-03": ["T4 (12:30-20:00)", "T4 (12:30-20:00)", "T3 (11:30-19:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "DESCANSO"],
-    "BAR-01": ["T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "DESCANSO"],
-    "BAR-02": ["DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+_SEMANA_2 = {
+    "ENC-01": ["T5 (15:30-23:00)", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T2 (12:00-19:30)"],
+    "HOS-01": ["DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "SAL-01": ["T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "SAL-02": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "TP (11:00-14:30 / 19:00-23:00)", "DESCANSO", "T1 (10:30-18:00)"],
+    "SAL-03": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "BAR-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "DESCANSO"],
+    "BAR-02": ["T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
 }
 
-_CICLO_5 = {
-    "ENC-01": ["T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T3 (11:30-19:00)", "T3 (11:30-19:00)"],
-    "HOS-01": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)"],
-    "SAL-01": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "DESCANSO"],
-    "SAL-02": ["DESCANSO", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T2 (11:00-18:30)", "T4 (12:30-20:00)", "T2 (11:00-18:30)"],
-    "SAL-03": ["T3 (11:30-19:00)", "DESCANSO", "T4 (12:30-20:00)", "T4 (12:30-20:00)", "T5 (13:00-20:30)", "T4 (12:30-20:00)", "T4 (12:30-20:00)"],
-    "BAR-01": ["T2 (11:00-18:30)", "T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T2 (11:00-18:30)", "T1 (10:30-18:00)", "T2 (11:00-18:30)"],
-    "BAR-02": ["T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "DESCANSO", "T5 (13:00-20:30)", "T5 (13:00-20:30)", "T5 (13:00-20:30)"],
+_SEMANA_3 = {
+    "ENC-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "T2 (12:00-19:30)", "T5 (15:30-23:00)"],
+    "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)"],
+    "SAL-01": ["TP (11:00-14:30 / 19:00-23:00)", "DESCANSO", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "SAL-02": ["T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "DESCANSO"],
+    "SAL-03": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)"],
+    "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO"],
+}
+
+_SEMANA_4 = {
+    "ENC-01": ["T2 (12:00-19:30)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T2 (12:00-19:30)"],
+    "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
+    "SAL-01": ["T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)"],
+    "SAL-02": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)"],
+    "SAL-03": ["T1 (10:30-18:00)", "T1 (10:30-18:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "DESCANSO"],
+    "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T1 (10:30-18:00)"],
+}
+
+_SEMANA_5 = {
+    "ENC-01": ["T5 (15:30-23:00)", "DESCANSO", "T2 (12:00-19:30)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T2 (12:00-19:30)"],
+    "HOS-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "SAL-01": ["T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "TP (11:00-14:30 / 19:00-23:00)", "DESCANSO"],
+    "SAL-02": ["DESCANSO", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "TP (11:00-14:30 / 19:00-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)"],
+    "SAL-03": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO", "T5 (15:30-23:00)"],
+    "BAR-01": ["T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "DESCANSO", "T1 (10:30-18:00)", "T5 (15:30-23:00)"],
+    "BAR-02": ["T1 (10:30-18:00)", "T5 (15:30-23:00)", "T1 (10:30-18:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "T5 (15:30-23:00)", "DESCANSO"],
 }
 
 TURNOS_BASE = {
-    "Semana 1": _CICLO_1_2,
-    "Semana 2": _CICLO_1_2,
-    "Semana 3": _CICLO_3_4,
-    "Semana 4": _CICLO_3_4,
-    "Semana 5": _CICLO_5,
+    "Semana 1": _SEMANA_1,
+    "Semana 2": _SEMANA_2,
+    "Semana 3": _SEMANA_3,
+    "Semana 4": _SEMANA_4,
+    "Semana 5": _SEMANA_5,
 }
 
 _CACHE_PERSONAL_TIEMPO = 0.0
@@ -281,14 +302,6 @@ def obtener_semana_activa(hoy: date) -> str:
     return SEMANAS_VALIDAS[semana_absoluta % len(SEMANAS_VALIDAS)]
 
 
-def obtener_ciclo_de_semana(semana: str) -> str:
-    if semana in ("Semana 1", "Semana 2"):
-        return "Ciclo 1 (Semanas 1-2)"
-    if semana in ("Semana 3", "Semana 4"):
-        return "Ciclo 2 (Semanas 3-4)"
-    return "Ciclo 3 (Semana 5)"
-
-
 def obtener_turno_persona(turnos_map: dict, semana: str, emp_id: str, dia_idx: int) -> str:
     fila_turnos = turnos_map.get(semana, {}).get(emp_id) or TURNOS_BASE.get(semana, {}).get(emp_id) or ["DESCANSO"] * 7
     return fila_turnos[dia_idx]
@@ -296,9 +309,8 @@ def obtener_turno_persona(turnos_map: dict, semana: str, emp_id: str, dia_idx: i
 
 def formato_personal_semana(semana: str, persona: dict, turnos_map: dict) -> str:
     fila_turnos = turnos_map.get(semana, {}).get(persona["id"]) or TURNOS_BASE.get(semana, {}).get(persona["id"]) or ["DESCANSO"] * 7
-    ciclo_txt = obtener_ciclo_de_semana(semana)
     lineas = [
-        f"🍷 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}* — _{ciclo_txt}_:",
+        f"🍷 Hola *{persona['nombre']}* ({persona['cargo']}), tu programación de *{semana}* (Cierre 23:00):",
         ""
     ]
     for i, dia in enumerate(DIAS):
@@ -306,7 +318,7 @@ def formato_personal_semana(semana: str, persona: dict, turnos_map: dict) -> str
         icono = "🛑" if turno == "DESCANSO" else "•"
         lineas.append(f"{icono} *{dia}:* {turno}")
     lineas.append("")
-    lineas.append("⏱️ _42.0h/sem (6 días x 7.0h, break 30 min no remunerado)._")
+    lineas.append("⏱️ _7.5h por jornada activa (45.0h/sem en 6 días) | Recargo nocturno desde 19:00._")
     return "\n".join(lineas)
 
 
@@ -426,7 +438,6 @@ CHAT_HTML = """
       overflow: hidden;
     }
 
-    /* Franja superior inspirada en ladrillo urbano y mosaico trencadís */
     .mosaic-stripe {
       height: 5px;
       width: 100%;
@@ -689,7 +700,7 @@ CHAT_HTML = """
           <span class="tagline">menos pose, más vino</span>
         </div>
       </div>
-      <div class="badge-street">5 SEM • 2W CICLO</div>
+      <div class="badge-street">5 SEM • CIERRE 23:00</div>
     </div>
 
     <div class="auth-bar">
@@ -732,10 +743,10 @@ CHAT_HTML = """
 
     function formatWhatsAppText(text) {
       return text
-        .replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">")
-        .replace(/\\*(.*?)\\*/g, "<strong>$1</strong>")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/\*(.*?)\*/g, "<strong>$1</strong>")
         .replace(/_(.*?)_/g, "<em>$1</em>")
-        .replace(/\\n/g, "<br>");
+        .replace(/\n/g, "<br>");
     }
 
     function horaActual() {
@@ -915,40 +926,4 @@ def api_checkin():
             })
         return jsonify({"reply": f"⚠️ Google Sheets devolvió un error: {res_json.get('error', 'desconocido')}"})
     except Exception as exc:
-        return jsonify({"reply": f"⚠️ No se pudo conectar con Google Apps Script: {exc}"})
-
-
-@app.route("/webhook", methods=["GET"])
-def verificar_webhook():
-    mode = request.args.get("hub.mode")
-    token = request.args.get("hub.verify_token")
-    challenge = request.args.get("hub.challenge")
-    if mode == "subscribe" and token == VERIFY_TOKEN:
-        return challenge, 200
-    return "Token de verificación inválido", 403
-
-
-@app.route("/webhook", methods=["POST"])
-def recibir_webhook():
-    data = request.get_json(silent=True) or {}
-    for entry in data.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
-            for msg in value.get("messages", []):
-                if msg.get("type") == "text":
-                    remitente = msg.get("from", "")
-                    cuerpo = msg.get("text", {}).get("body", "")
-                    if remitente and cuerpo and WHATSAPP_TOKEN and PHONE_NUMBER_ID:
-                        respuesta = procesar_mensaje(cuerpo, telefono=remitente)
-                        requests.post(
-                            GRAPH_API_URL,
-                            headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}", "Content-Type": "application/json"},
-                            json={"messaging_product": "whatsapp", "to": remitente.lstrip("+"), "type": "text", "text": {"body": respuesta}},
-                            timeout=15,
-                        )
-    return jsonify({"status": "EVENT_RECEIVED"}), 200
-
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+        return jsonify({"reply": f"⚠️ Error conectando con Google Sheets: {exc}"})
